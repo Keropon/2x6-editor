@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Cobra the Arcade Card Editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Michroma&family=Shippori+Mincho+B1:wght@800&family=Noto+Sans+JP:wght@400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="../shared/base.css" />
+    <script type="module" src="../shared/base.js" blocking="render"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #000;
+        --ink: #fff;
+        --dim: #d0d0d0;
+        --mute: #8a8a8a;
+        --rule: #303030;
+        --accent: #fc0;
+        --accent-hi: #ff0;
+        --accent-ink: #000;
+        --warn: var(--accent);
+        --ok: #4cc36a;
+        --bad: #ff4b3a;
+        --steel: #05537a;
+        --steel-hi: #1b729f;
+        --frame: #0a5fa8;
+        --olive: #312a1b;
+        --olive-edge: #6b6450;
+        --label: #8fc3e0;
+        --field-bg: #0b0b0b;
+        --h: 38px;
+        --radius: 0;
+        --gap: 14px 16px;
+        --cut: 14px;
+        --f-tech: "Michroma", "Eurostile", sans-serif;
+        --f-title:
+          "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+        --f:
+          "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+      }
+      body {
+        font-size: 15px;
+        line-height: 1.65;
+      }
+      .btn,
+      .f > span:first-child,
+      .scores th,
+      .foot {
+        font-family: var(--f-tech);
+        font-weight: 400;
+        letter-spacing: 0.08em;
+      }
+
+      .page {
+        max-width: 1120px;
+        margin-inline: auto;
+        padding: 24px max(16px, 3vw) 48px;
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+        grid-template-areas:
+          "top top"
+          "side main";
+        gap: 20px 28px;
+        @media (width < 820px) {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "top" "side" "main";
+        }
+      }
+      .top {
+        grid-area: top;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        justify-content: space-between;
+        gap: 12px 24px;
+        padding-bottom: 14px;
+        border-bottom: var(--line);
+      }
+      .side {
+        grid-area: side;
+        display: grid;
+        gap: 16px;
+        align-self: start;
+        font-size: 13px;
+        color: var(--dim);
+        @media (width >= 820px) {
+          position: sticky;
+          top: 16px;
+        }
+      }
+      main {
+        grid-area: main;
+        display: grid;
+        gap: 28px;
+        padding: clamp(16px, 2.5vw, 24px);
+        border: 6px solid var(--frame);
+        border-radius: 0 var(--cut) 0 var(--cut);
+        corner-shape: bevel;
+      }
+      .foot {
+        width: calc(min(100%, 1120px) - 2 * max(16px, 3vw));
+        margin: 0 auto 32px;
+        font-size: 11px;
+        color: var(--mute);
+        text-transform: uppercase;
+        & a {
+          color: var(--accent);
+          text-decoration: none;
+          &:hover {
+            color: var(--accent-hi);
+          }
+        }
+      }
+
+      .mark {
+        margin: 0;
+        font: 400 clamp(20px, 2.6vw, 27px) / 1 var(--f-tech);
+        letter-spacing: 0.04em;
+        color: var(--accent);
+        & span {
+          display: inline-block;
+          margin-left: 14px;
+          padding: 5px 16px 5px 22px;
+          font-size: 0.42em;
+          letter-spacing: 0.24em;
+          vertical-align: middle;
+          color: var(--ink);
+          background: var(--steel);
+          border-radius: var(--cut) 0 0 0;
+          corner-shape: bevel;
+        }
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .btn {
+        min-height: 40px;
+        font-size: 12px;
+        background: var(--steel);
+        border: 0;
+        border-radius: 0 10px 0 0;
+        corner-shape: bevel;
+        &:hover {
+          background: var(--steel-hi);
+        }
+        &:active {
+          translate: 0 1px;
+        }
+        &.primary {
+          background: var(--accent);
+          &:hover {
+            background: var(--accent-hi);
+          }
+        }
+      }
+
+      #finfo:has([data-text="crc"]:empty) {
+        display: none;
+      }
+      #finfo [data-text="name"]:not(:empty)::before {
+        content: " · ";
+      }
+      .file b {
+        display: block;
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .preview {
+        & img {
+          border-radius: 8px;
+        }
+        & p {
+          margin: 0;
+          color: var(--mute);
+        }
+      }
+      main[inert] {
+        opacity: 0.45;
+        filter: grayscale(1);
+      }
+      .status {
+        display: grid;
+        gap: 6px;
+      }
+
+      section {
+        display: grid;
+        gap: 16px;
+      }
+      h2 {
+        margin: 0 0 4px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 16px 5px 10px;
+        font: 800 20px/1.3 var(--f-title);
+        text-shadow:
+          0 0 2px rgb(255 190 110 / 0.9),
+          0 0 7px rgb(255 130 40 / 0.75),
+          0 0 14px rgb(230 90 20 / 0.45);
+        background: var(--olive);
+        border: 1px solid var(--olive-edge);
+        border-radius: 0 12px 0 0;
+        corner-shape: bevel;
+        &::before {
+          content: "";
+          flex: none;
+          width: 26px;
+          aspect-ratio: 1;
+          background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='%23b3392b' stroke='%23b3392b' opacity='.92'%3E%3Ccircle cx='20' cy='20' r='14.5' fill='none' stroke-width='6' stroke-dasharray='8.78 14' stroke-dashoffset='4.39'/%3E%3Cpath stroke='none' d='M28.49,28.49L31.38,36.19L36.19,31.38ZM11.51,28.49L3.81,31.38L8.62,36.19ZM11.51,11.51L8.62,3.81L3.81,8.62ZM28.49,11.51L36.19,8.62L31.38,3.81Z'/%3E%3C/g%3E%3C/svg%3E")
+            center / contain no-repeat;
+          filter: blur(0.4px) drop-shadow(0 0 3px rgb(200 50 30 / 0.8));
+        }
+        & small {
+          margin-left: auto;
+          font: 400 12px var(--f);
+          color: var(--mute);
+          text-shadow: none;
+        }
+      }
+      .f > span:first-child {
+        font-size: 10.5px;
+        text-transform: uppercase;
+        color: var(--label);
+      }
+      :is(input[type="text"], input[type="number"], select) {
+        font-weight: 500;
+        border-color: #3a3a3a;
+        &:hover:not(:focus, .bad) {
+          border-color: var(--olive-edge);
+        }
+      }
+      input.name {
+        height: 46px;
+        font-size: 22px;
+        letter-spacing: 0.1em;
+      }
+      .checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chk {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 5px 12px 5px 8px;
+        font-size: 13px;
+        color: var(--dim);
+        border: var(--line);
+        cursor: pointer;
+        user-select: none;
+        &:hover {
+          border-color: var(--olive-edge);
+        }
+        &:has(:checked) {
+          color: var(--accent);
+          border-color: var(--accent);
+        }
+        & input {
+          margin: 0;
+        }
+      }
+      table.scores {
+        width: 100%;
+        border-collapse: collapse;
+        & :is(th, td) {
+          padding: 6px 8px 6px 0;
+          border-bottom: var(--line);
+        }
+        & th {
+          font-size: 10.5px;
+          text-align: left;
+          color: var(--label);
+        }
+        & tr:not(:first-child) th {
+          color: var(--accent);
+        }
+        & tr:hover td {
+          background: var(--rule);
+        }
+        & input {
+          min-width: 92px;
+        }
+      }
+      .note {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      details summary {
+        font-size: 13px;
+        font-weight: 400;
+      }
+      .toast {
+        font-weight: 400;
+        background: var(--olive);
+        border-color: var(--olive-edge);
+        border-left: 4px solid var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <h1 class="mark">COBRA THE ARCADE<span>CARD EDITOR</span></h1>
+        <div class="actions" id="bar">
+          <input type="file" id="in" accept=".png,.bin" hidden />
+          <button class="btn" id="open">Open card</button>
+          <button class="btn primary" id="save" disabled>Save card</button>
+        </div>
+      </header>
+
+      <aside class="side">
+        <div class="file">
+          <b id="fname"></b>
+          <span id="finfo"
+            >CRC <span data-text="crc"></span><span data-text="name"></span
+          ></span>
+        </div>
+        <div class="preview" id="preview">
+          <img id="art" alt="The card as printed" data-when="art" hidden />
+          <p data-when="empty">
+            Open a card's .card.png, or drop it on the page.
+          </p>
+          <p data-when="bare" hidden>
+            No card art: this is a bare track dump, saved back as .bin.
+          </p>
+        </div>
+        <ul class="status" id="status" hidden>
+          <li class="st ok" data-when="crc">
+            Checksum matches: the game reads this as a game card.
+          </li>
+          <li class="st bad" data-when="nocrc">
+            Checksum doesn't match: the game says "THIS CARD CAN NOT BE USED".
+            Saving here fixes it.
+          </li>
+          <li class="st bad" data-when="used">
+            Used up: the game takes no more plays on this card.
+          </li>
+          <li class="st warn" data-when="last">
+            0 plays left: the next play marks the card used up.
+          </li>
+          <li class="st ok" data-when="left">
+            <output id="left"></output> plays left.
+          </li>
+          <li class="st bad" data-when="region">
+            Region is English (0x3E bit 7): a Japanese cabinet, which this
+            version always is, refuses the card.
+          </li>
+          <li class="st ok" data-when="art">
+            Saving keeps the card's print and art. The print shows the old
+            values until the game reprints it.
+          </li>
+        </ul>
+      </aside>
+
+      <main id="card" inert>
+        <section id="pilot">
+          <h2>Pilot <small>名前とプレイ記録</small></h2>
+          <div class="fields">
+            <label class="f wide" title="0x00">
+              <span>Name</span>
+              <input type="text" class="name" id="name" maxlength="9" />
+              <small data-when="ok"
+                >Up to 9 characters: kana, Latin letters, digits and a few
+                signs. ASCII will be widened.</small
+              >
+              <small data-when="bad" hidden
+                >Not in the game's font: <span data-text="bad"></span
+              ></small>
+            </label>
+            <label class="f" data-at="0x09" data-size="4">
+              <span>Plays</span>
+              <input type="number" data-bits="22:10" max="999" />
+              <small>Games played, max 999</small>
+            </label>
+            <label class="f" data-at="0x09" data-size="4">
+              <span>Play time (s)</span>
+              <input type="number" id="time" data-bits="0:22" max="3599999" />
+              <small><output id="hms"></output></small>
+            </label>
+            <label class="f" data-at="0x3d">
+              <span>Plays left</span>
+              <input type="number" data-bits="0:7" max="64" />
+              <small>64 on a new card</small>
+            </label>
+            <label class="f" data-at="0x3c">
+              <span>Card number</span>
+              <input type="number" />
+              <small>The cabinet's sale counter</small>
+            </label>
+            <div class="f">
+              <span>&nbsp;</span>
+              <label class="chk" data-at="0x3d"
+                ><input type="checkbox" data-bits="7" /> Used up</label
+              >
+            </div>
+          </div>
+        </section>
+
+        <section id="story">
+          <h2>Story <small>ストーリー</small></h2>
+          <div class="fields">
+            <label class="f" data-at="0x33" data-size="2">
+              <span>Course</span>
+              <select data-bits="14:2">
+                <option value="0">NORMAL</option>
+                <option value="1">ETERNAL</option>
+                <option value="2">BURST</option>
+                <option value="3">EXTREME</option>
+              </select>
+              <small>Changing it in play clears the stage marks</small>
+            </label>
+            <div class="f wide">
+              <span>Cobra: stages cleared</span>
+              <div class="checks" data-at="0x33" data-size="2">
+                <label class="chk"
+                  ><input type="checkbox" data-bits="0" /> Stage 1</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="2" /> Stage 2</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="4" /> Stage 3</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="6" /> Stage 4</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="8" /> Stage 5</label
+                >
+              </div>
+            </div>
+            <div class="f wide">
+              <span>Lady: stages cleared</span>
+              <div class="checks" data-at="0x33" data-size="2">
+                <label class="chk"
+                  ><input type="checkbox" data-bits="1" /> Stage 1</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="3" /> Stage 2</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="5" /> Stage 3</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="7" /> Stage 4</label
+                >
+                <label class="chk"
+                  ><input type="checkbox" data-bits="9" /> Stage 5</label
+                >
+              </div>
+            </div>
+          </div>
+          <div class="f">
+            <span>Best score per stage</span>
+            <div class="scroll">
+              <table class="scores" data-size="3" data-scale="10">
+                <tr>
+                  <th></th>
+                  <th>Stage 1</th>
+                  <th>Stage 2</th>
+                  <th>Stage 3</th>
+                  <th>Stage 4</th>
+                  <th>Stage 5</th>
+                </tr>
+                <tr>
+                  <th>Cobra</th>
+                  <td data-at="0x11">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Cobra stage 1 best score"
+                    />
+                  </td>
+                  <td data-at="0x14">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Cobra stage 2 best score"
+                    />
+                  </td>
+                  <td data-at="0x17">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Cobra stage 3 best score"
+                    />
+                  </td>
+                  <td data-at="0x1a">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Cobra stage 4 best score"
+                    />
+                  </td>
+                  <td data-at="0x1d">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Cobra stage 5 best score"
+                    />
+                  </td>
+                </tr>
+                <tr>
+                  <th>Lady</th>
+                  <td data-at="0x20">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Lady stage 1 best score"
+                    />
+                  </td>
+                  <td data-at="0x23">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Lady stage 2 best score"
+                    />
+                  </td>
+                  <td data-at="0x26">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Lady stage 3 best score"
+                    />
+                  </td>
+                  <td data-at="0x29">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Lady stage 4 best score"
+                    />
+                  </td>
+                  <td data-at="0x2c">
+                    <input
+                      type="number"
+                      data-bits="0:23"
+                      aria-label="Lady stage 5 best score"
+                    />
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </div>
+          <p class="note">Scores are kept in tens, so they end in 0.</p>
+        </section>
+
+        <section id="psycho-gun">
+          <h2>Psycho-Gun <small>サイコガン</small></h2>
+          <div class="fields" data-at="0x37" data-size="2">
+            <label class="f"
+              ><span>Power</span><input type="number" data-bits="0:3"
+            /></label>
+            <label class="f"
+              ><span>Max lock</span><input type="number" data-bits="5:3"
+            /></label>
+            <label class="f"
+              ><span>Hit scan</span><input type="number" data-bits="10:3"
+            /></label>
+            <label class="f" data-at="0x39" data-size="3"
+              ><span>Psycho-Point</span><input type="number"
+            /></label>
+          </div>
+          <div class="f">
+            <span>Items</span>
+            <div class="checks" data-at="0x35" data-size="2">
+              <label class="chk"
+                ><input type="checkbox" data-bits="0" /> Item 1</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="1" /> Item 2</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="2" /> Item 3</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="3" /> Item 4</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="4" /> Item 5</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="5" /> Item 6</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="6" /> Item 7</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="7" /> Item 8</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="8" /> Item 9</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="9" /> Item 10</label
+              >
+            </div>
+          </div>
+          <div class="f">
+            <span>Web items (from the password site)</span>
+            <div class="checks" data-at="0x40" data-size="2">
+              <label class="chk"
+                ><input type="checkbox" data-bits="0" /> Web item 1</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="1" /> Web item 2</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="2" /> Web item 3</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="3" /> Web item 4</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="4" /> Web item 5</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="5" /> Web item 6</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="6" /> Web item 7</label
+              >
+              <label class="chk"
+                ><input type="checkbox" data-bits="7" /> Web item 8</label
+              >
+            </div>
+          </div>
+          <p class="note">
+            Levels go 0-7 in the card; the game's own upgrades may stop lower.
+          </p>
+        </section>
+
+        <section id="scores">
+          <h2>Scores <small>スコア</small></h2>
+          <div class="fields">
+            <label class="f" data-at="0x0d" data-size="4" data-scale="10">
+              <span>Total score</span><input type="number" max="39999999990" />
+            </label>
+            <label class="f" data-at="0x2f" data-size="3" data-scale="10">
+              <span>Last score</span><input type="number" />
+            </label>
+            <label class="f" data-at="0x32">
+              <span>Last course</span>
+              <select data-bits="4:3">
+                <option value="0">NORMAL</option>
+                <option value="1">ETERNAL</option>
+                <option value="2">BURST</option>
+                <option value="3">EXTREME</option>
+                <option data-other></option>
+              </select>
+            </label>
+            <label class="f" data-at="0x32">
+              <span>Last stage</span>
+              <select data-bits="1:3">
+                <option value="0">Stage 1</option>
+                <option value="1">Stage 2</option>
+                <option value="2">Stage 3</option>
+                <option value="3">Stage 4</option>
+                <option value="4">Stage 5</option>
+                <option data-other></option>
+              </select>
+            </label>
+            <label class="f" data-at="0x32">
+              <span>Last character</span>
+              <select data-bits="0">
+                <option value="0">Cobra</option>
+                <option value="1">Lady</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section id="card-info">
+          <details>
+            <summary>Fields with unknown meaning</summary>
+            <div class="fields">
+              <label class="f" data-at="0x3e">
+                <span>Issue</span>
+                <select data-bits="0:6">
+                  <option value="0">None</option>
+                  <option value="1">Special</option>
+                  <option value="2">Location test 1st</option>
+                  <option value="3">Location test 2nd</option>
+                  <option value="4">Location test 3rd</option>
+                  <option value="31">Release (sold card)</option>
+                  <option data-other></option>
+                </select>
+                <small>The test menu's card FLAG</small>
+              </label>
+              <label class="f" data-at="0x3e">
+                <span>Region</span>
+                <select data-bits="6:2">
+                  <option value="0">None (not sold)</option>
+                  <option value="1">Japan</option>
+                  <option value="2">English</option>
+                  <option value="3">Both (refused)</option>
+                </select>
+                <small>Set by the selling cabinet; the other region refuses it</small>
+              </label>
+              <label class="f" data-at="0x3f"
+                ><span>0x3F (end of play)</span><input type="number"
+              /></label>
+              <label class="f" data-at="0x40" data-size="2"
+                ><span>0x40 high flags</span
+                ><input type="number" data-bits="8:8"
+              /></label>
+              <label class="f" data-at="0x42"
+                ><span>0x42</span><input type="number"
+              /></label>
+            </div>
+            <p class="note">
+              Issue and region are set when the card is sold, the rest at
+              the end of a play. Edit them only to copy a card byte for byte.
+            </p>
+          </details>
+          <details id="raw">
+            <summary>Raw bytes</summary>
+            <pre class="hex" id="hex"></pre>
+          </details>
+        </section>
+      </main>
+    </div>
+    <footer class="foot">
+      <a href="../">← All editors</a>
+      <a href="https://github.com/Keropon/2x6-editor/tree/main/cobra-editor"
+        >Source on GitHub</a
+      >
+    </footer>
+    <output class="toast" hidden></output>
+    <template id="msg-nocadt">
+      <p>
+        <span data-text="name"></span> is a PNG but not a card file (no caDt
+        chunk).
+      </p>
+    </template>
+    <template id="msg-length">
+      <p>
+        <span data-text="name"></span> isn't a Cobra card: its track is
+        <span data-text="len"></span> bytes, not 69.
+      </p>
+    </template>
+    <template id="msg-unknown">
+      <p>
+        <span data-text="name"></span> isn't a card: open a .card.png or a
+        69-byte track dump.
+      </p>
+    </template>
+    <template id="msg-blank">
+      <p>
+        <span data-text="name"></span> is a blank card: play it once on the game
+        first.
+      </p>
+    </template>
+    <a id="download" hidden></a>
+
+    <script type="module">
+      import {
+        $,
+        hx,
+        rd,
+        wr,
+        toast,
+        crc32,
+        hexdump,
+        show,
+        fill,
+        bind,
+        offer,
+        pickFiles,
+        dropFiles,
+        bytesOf,
+      } from "../shared/base.js";
+
+      const LEN = 69,
+        CRC_AT = 0x43;
+      const COBRA_CRC = [
+        0x5555, 0x1727, 0x2e4e, 0x4575, 0x5c9c, 0x73c3, 0x8aea, 0xa211, 0xb938,
+        0xd05f, 0xe786, 0xfead, 0x15d4, 0x2cfb, 0x4422, 0x5b49, 0x8997, 0x7270,
+        0xb7e5, 0xa0be, 0xe633, 0xcf0c, 0x1481, 0xfd5a, 0x42cf, 0x2ba8, 0x711d,
+        0x59f6, 0x9f6b, 0x8844, 0xcdb9, 0xb692, 0x2a55, 0x132e, 0xfc07, 0xe4e0,
+        0x86f1, 0x6fca, 0x58a3, 0x417c, 0xe38d, 0xcc66, 0xb53f, 0x9e18, 0x4029,
+        0x2902, 0x11db, 0xfab4, 0x5750, 0xf961, 0xe23a, 0x9cc5, 0x859e, 0x6e77,
+        0x3ed6, 0x27af, 0x1088, 0xcb13, 0xb3ec, 0x55fd, 0xb299, 0x9b72, 0x844b,
+        0x6d24, 0xf80e, 0xe0e7, 0xb146, 0x9a1f, 0xc9c0, 0x6bd1, 0x54aa, 0x0f35,
+        0x2509, 0x0de2, 0xf6bb, 0xdf94, 0x82f8, 0x3d83, 0x265c, 0xc86d, 0xde41,
+        0xc71a, 0x81a5, 0x9779, 0x8052, 0x6a7e, 0x5357, 0x23b6, 0x0c8f, 0x3c30,
+        0x692b, 0x5204, 0xf568, 0xaff3, 0x98cc, 0x3add, 0xc5c7, 0x9626, 0x7eff,
+        0xaea0, 0xdb9b, 0xc474, 0x50b1, 0x398a, 0xf415, 0x09e9, 0xf2c2, 0xdcee,
+        0x67d8, 0x2263, 0x0b3c, 0xad4d, 0xabfa, 0x6685, 0x7c59, 0x6532, 0x4f5e,
+        0xda48, 0x94d3, 0x3837, 0x0896, 0xf16f, 0x2110, 0x4e0b, 0x36e4, 0xc321,
+        0x7dac, 0x1fbd, 0x9380, 0xaaa7, 0xc1ce, 0xd8f5, 0xf01c, 0x0743, 0x1e6a,
+        0x3591, 0x4cb8, 0x63df, 0x7b06, 0x922d, 0xa954, 0xc07b, 0xd7a2, 0xeec9,
+        0x1d17, 0x05f0, 0x4b65, 0x343e, 0x79b3, 0x628c, 0xa801, 0x90da, 0xd64f,
+        0xbf28, 0x049d, 0xed76, 0x32eb, 0x1bc4, 0x6139, 0x4a12, 0xbdd5, 0xa6ae,
+        0x8f87, 0x7860, 0x1a71, 0x034a, 0xec23, 0xd4fc, 0x770d, 0x5fe6, 0x48bf,
+        0x3198, 0xd3a9, 0xbc82, 0xa55b, 0x8e34, 0xead0, 0x8ce1, 0x75ba, 0x3045,
+        0x191e, 0x01f7, 0xd256, 0xbb2f, 0xa408, 0x5e93, 0x476c, 0xe97d, 0x4619,
+        0x2ef2, 0x17cb, 0x00a4, 0x8b8e, 0x7467, 0x44c6, 0x2d9f, 0x5d40, 0xff51,
+        0xe82a, 0xa2b5, 0xb889, 0xa162, 0x8a3b, 0x7314, 0x1678, 0xd103, 0xb9dc,
+        0x5bed, 0x71c1, 0x5a9a, 0x1525, 0x2af9, 0x13d2, 0xfdfe, 0xe6d7, 0xb736,
+        0xa00f, 0xcfb0, 0xfcab, 0xe584, 0x88e8, 0x4373, 0x2c4c, 0xce5d, 0x5947,
+        0x29a6, 0x127f, 0x4220, 0x6f1b, 0x57f4, 0xe431, 0xcd0a, 0x8795, 0x9d69,
+        0x8642, 0x706e, 0xfb58, 0xb5e3, 0x9ebc, 0x40cd, 0x3f7a, 0xfa05, 0x0fd9,
+        0xf8b2, 0xe2de, 0x6dc8, 0x2853, 0xcbb7, 0x9c16, 0x84ef, 0xb490, 0xe18b,
+        0xca64, 0x56a1, 0x112c, 0xb33d,
+      ];
+      function cobraCrc(d) {
+        let c = 0;
+        for (let i = 0; i < CRC_AT; i++)
+          c = ((c << 8) & 0xffff) ^ COBRA_CRC[((c >> 8) ^ d[i]) & 0xff];
+        return c;
+      }
+      const storedCrc = (d) => d[CRC_AT] | (d[CRC_AT + 1] << 8);
+      const fixCrc = (d) => {
+        const c = cobraCrc(d);
+        d[CRC_AT] = c & 0xff;
+        d[CRC_AT + 1] = c >> 8;
+      };
+
+      const NAME_CHARS =
+        "　０１２３４５６７８９＜＞＋−×÷＝；：／＼＿｜・＠！？＆＊（）＾◇ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺあいうえおかきくけこがぎぐげごさしすせそざじずぜぞたちつてとだぢづでどなにぬねのはひふへほばびぶべぼぱぴぷぺぽまみむめもやゆよらりるれろわをんっぁぃぅぇぉゃゅょアイウエオカキクケコガギグゲゴサシスセソザジズゼゾタチツテトダヂヅデドナニヌネノハヒフヘホバビブベボパピプペポマミムメモヤユヨラリルレロワヲンッァィゥェォャュョー゛゜ヴ’，．";
+      const NAME_LEN = 9;
+      const getName = (d) =>
+        Array.from(d.subarray(0, NAME_LEN), (b) => NAME_CHARS[b] ?? "?")
+          .join("")
+          .replace(/　+$/, "");
+      const widen = (ch) => {
+        const c = ch.codePointAt(0);
+        if (c === 0x20) return "　";
+        if (c === 0x2d) return "−";
+        if (c === 0x27) return "’";
+        if (c > 0x20 && c < 0x7f) return String.fromCodePoint(c + 0xfee0);
+        return ch;
+      };
+      function encodeName(s) {
+        const out = new Uint8Array(NAME_LEN),
+          bad = [];
+        [...s].slice(0, NAME_LEN).forEach((ch, i) => {
+          const n = NAME_CHARS.indexOf(widen(ch).normalize("NFC"));
+          if (n < 0) bad.push(ch);
+          else out[i] = n;
+        });
+        return bad.length ? { bad } : { bytes: out };
+      }
+
+      const bestAt = (chr, stage) => 0x11 + chr * 15 + stage * 3;
+
+      const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+      function chunks(png) {
+        if (!PNG_SIG.every((v, i) => png[i] === v)) return null;
+        const v = new DataView(png.buffer, png.byteOffset),
+          out = [];
+        for (let p = 8; p + 12 <= png.length; ) {
+          const n = v.getUint32(p);
+          const type = String.fromCharCode(...png.subarray(p + 4, p + 8));
+          out.push({ type, body: png.subarray(p + 8, p + 8 + n) });
+          p += 12 + n;
+          if (type === "IEND") break;
+        }
+        return out;
+      }
+      function chunk(type, body) {
+        const c = new Uint8Array(12 + body.length),
+          v = new DataView(c.buffer);
+        v.setUint32(0, body.length);
+        for (let i = 0; i < 4; i++) c[4 + i] = type.charCodeAt(i);
+        c.set(body, 8);
+        v.setUint32(8 + body.length, crc32(c, 4, 8 + body.length));
+        return c;
+      }
+      function withTrack(png, d) {
+        const body = new Uint8Array([1, ...d]);
+        const parts = [new Uint8Array(PNG_SIG)];
+        let done = false;
+        for (const c of chunks(png)) {
+          if (c.type === "caDt" || (c.type === "IEND" && !done)) {
+            if (!done) parts.push(chunk("caDt", body));
+            done = true;
+            if (c.type === "caDt") continue;
+          }
+          parts.push(chunk(c.type, c.body));
+        }
+        const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+        let o = 0;
+        for (const p of parts) (out.set(p, o), (o += p.length));
+        return out;
+      }
+
+      let card = null,
+        png = null,
+        fileName = "";
+
+      const hms = (s) =>
+        `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+      function changed() {
+        fixCrc(card);
+        const left = card[0x3d];
+        $("fname").textContent = fileName;
+        fill($("finfo"), { crc: hx(storedCrc(card), 4), name: getName(card) });
+        $("left").value = left;
+        show(
+          $("status"),
+          storedCrc(card) === cobraCrc(card) ? "crc" : "nocrc",
+          left & 0x80 ? "used" : left ? "left" : "last",
+          card[0x3e] & 0x80 && "region",
+          png && "art",
+        );
+        $("hms").value = hms(rd(card, 0x09, 4) % 2 ** 22);
+        if ($("raw").open) $("hex").textContent = hexdump(card);
+      }
+      const refresh = bind($("card"), () => card, changed);
+      $("raw").addEventListener("toggle", changed);
+
+      const nameIn = $("name");
+      const showName = (bad) => {
+        if (bad) fill(nameIn.parentNode, { bad: bad.join(" ") });
+        show(nameIn.parentNode, bad ? "bad" : "ok");
+        nameIn.classList.toggle("bad", !!bad);
+      };
+      nameIn.addEventListener("input", () => {
+        const r = encodeName(nameIn.value);
+        showName(r.bad);
+        if (r.bytes) (card.set(r.bytes, 0), changed());
+      });
+      nameIn.addEventListener("blur", () => {
+        nameIn.value = getName(card);
+        showName();
+      });
+
+      function load(d, p, name) {
+        card = d;
+        png = p;
+        fileName = name;
+        show($("preview"), png ? "art" : "bare");
+        if ($("art").src) URL.revokeObjectURL($("art").src);
+        if (png)
+          $("art").src = URL.createObjectURL(
+            new Blob([png], { type: "image/png" }),
+          );
+        $("card").inert = false;
+        $("status").hidden = false;
+        $("save").disabled = false;
+        nameIn.value = getName(card);
+        showName();
+        refresh();
+        changed();
+      }
+
+      function open(bytes, name) {
+        const cs = chunks(bytes);
+        let d;
+        if (cs) {
+          const dt = cs.find((c) => c.type === "caDt");
+          if (!dt) return toast("nocadt", { name });
+          if (dt.body[0] !== 1 || dt.body.length !== 1 + LEN)
+            return toast("length", { name, len: dt.body.length - 1 });
+          d = dt.body.slice(1);
+        } else if (bytes.length === LEN || bytes.length === LEN + 1)
+          d = bytes.slice(bytes.length - LEN);
+        else return toast("unknown", { name });
+        if (storedCrc(d) !== cobraCrc(d) && !d.some((x) => x))
+          return toast("blank", { name });
+        load(d, cs ? bytes : null, name);
+      }
+
+      const openFiles = ([f]) => bytesOf(f).then((b) => open(b, f.name));
+      pickFiles($("open"), $("in"), openFiles);
+      dropFiles([$("bar")], openFiles);
+      $("save").addEventListener("click", () => {
+        fixCrc(card);
+        if (!png) return offer(card, fileName.replace(/\.[^.]*$/, "") + ".bin");
+        offer((png = withTrack(png, card)), fileName, "image/png");
+        load(card, png, fileName);
+      });
+    </script>
+  </body>
+</html>

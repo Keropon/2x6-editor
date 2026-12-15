@@ -1,0 +1,2701 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>SDBZ Card &amp; SRAM Editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@900&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap"
+    />
+    <link rel="stylesheet" href="../shared/base.css" />
+    <script type="module" src="../shared/base.js" blocking="render"></script>
+    <style>
+      :root {
+        --paper: #ffffff;
+        --bg: var(--paper);
+        --ink: #1a1410;
+        --mute: #5e5249;
+        --red: #d92b1c;
+        --red-dark: #a81d12;
+        --orange: #e8690b;
+        --orange-dark: #b94f04;
+        --ball: #ffab2e;
+        --tint: #fff4e6;
+        --field-bg: #ffffff;
+        --accent: var(--red);
+        --accent-ink: var(--paper);
+        --focus: var(--red);
+        --warn: var(--ball);
+        --bad: var(--red);
+        --h: 50px;
+        --radius: 8px;
+        --ok: #2b8a4e;
+        --line: 2px solid var(--ink);
+        --tone: radial-gradient(
+            circle,
+            rgba(26, 20, 16, 0.22) 1.1px,
+            transparent 1.5px
+          )
+          0 0 / 7px 7px;
+        --tone-light: radial-gradient(
+            circle,
+            rgba(255, 255, 255, 0.28) 1.3px,
+            transparent 1.7px
+          )
+          0 0 / 8px 8px;
+        --f-title: "M PLUS 1p", "Hiragino Sans", "Yu Gothic", sans-serif;
+        --f:
+          "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Yu Gothic UI",
+          system-ui, sans-serif;
+        color-scheme: light;
+      }
+      body {
+        background: var(--paper);
+        color: var(--ink);
+        font: 500 17px/1.55 var(--f);
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 28px 16px 72px;
+      }
+
+      header {
+        position: relative;
+        overflow: hidden;
+        padding: 40px 32px 56px;
+        border: 3px solid var(--ink);
+        background: var(--tone-light), var(--orange);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 26px), 0 100%);
+      }
+      header::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 30px;
+        background: var(--ink);
+        clip-path: polygon(0 calc(100% - 3px), 100% 0, 100% 3px, 0 100%);
+      }
+      header h1 {
+        position: relative;
+        font: 900 60px/1.05 var(--f-title);
+        color: var(--paper);
+        margin: 0;
+        letter-spacing: 0.01em;
+        text-wrap: balance;
+        -webkit-text-stroke: 10px var(--ink);
+        paint-order: stroke fill;
+        transform: rotate(-2deg);
+        transform-origin: left center;
+        max-width: 16ch;
+      }
+      header p {
+        position: relative;
+        display: inline-block;
+        margin: 22px 0 0;
+        max-width: 52ch;
+        background: var(--paper);
+        border: var(--line);
+        padding: 10px 16px;
+        font-size: 17px;
+        font-weight: 700;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        header h1 {
+          animation: slam 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+        }
+        @keyframes slam {
+          from {
+            transform: rotate(-6deg) scale(1.25);
+            opacity: 0;
+          }
+          to {
+            transform: rotate(-2deg) scale(1);
+            opacity: 1;
+          }
+        }
+      }
+
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: 18px 0 28px;
+      }
+      .tabs label {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font: 900 28px/1.2 var(--f-title);
+        padding: 16px 12px;
+        border: 3px solid var(--ink);
+        border-radius: 0;
+        cursor: pointer;
+        background: var(--paper);
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+      .tabs input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .tabs label:has(:focus-visible) {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      body:has(#tab-card:checked) #pane-sram,
+      body:has(#tab-sram:checked) #pane-card {
+        display: none;
+      }
+      .tabs small {
+        font: 700 15px var(--f);
+        color: var(--mute);
+      }
+      .tabs label:hover {
+        background: var(--tone), var(--paper);
+      }
+      .tabs label:has(:checked) {
+        background: var(--tone-light), var(--red);
+        color: var(--paper);
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+      }
+      .tabs label:has(:checked) small {
+        color: var(--paper);
+        -webkit-text-stroke: 0;
+      }
+
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 24px;
+      }
+      .bar .file {
+        flex: 1 1 280px;
+        font-weight: 800;
+        font-size: 18px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        margin-right: auto;
+      }
+      .bar .file em {
+        font-style: normal;
+        font-weight: 500;
+        color: var(--mute);
+        display: block;
+        font-size: 16px;
+      }
+      .btn {
+        font: 800 16px var(--f);
+        padding: 9px 20px;
+        border-radius: 999px;
+        border: var(--line);
+        background: var(--paper);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .btn:hover {
+        background: var(--tint);
+      }
+      .btn.primary {
+        background: var(--red);
+        color: var(--paper);
+      }
+      .btn.primary:hover {
+        background: var(--red-dark);
+      }
+      .btn.small {
+        padding: 5px 14px;
+        font-size: 15px;
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .btn:not(:disabled):hover {
+          transform: rotate(-2deg) scale(1.04);
+        }
+        .btn {
+          transition:
+            transform 0.1s,
+            background 0.1s;
+        }
+      }
+      :focus-visible,
+      .drop.over {
+        outline-width: 3px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 320px minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+      @media (max-width: 880px) {
+        .grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .side {
+          position: static !important;
+        }
+        header {
+          padding: 28px 20px 48px;
+        }
+        header h1 {
+          font-size: 42px;
+          -webkit-text-stroke-width: 8px;
+        }
+        .tabs label {
+          font-size: 22px;
+        }
+      }
+      .side {
+        position: sticky;
+        top: calc(env(safe-area-inset-top, 0px) + 12px);
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .preview {
+        border: 3px solid var(--ink);
+        line-height: 0;
+        background: var(--paper);
+        transform: rotate(-1.5deg);
+      }
+      .preview img {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .sections {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
+      }
+      section.s {
+        --pad: 24px;
+        background: var(--paper);
+        border: 3px solid var(--ink);
+        padding: 0 var(--pad) var(--pad);
+        min-width: 0;
+      }
+      @media (max-width: 520px) {
+        section.s {
+          --pad: 16px;
+        }
+      }
+      section.s h2 {
+        font: 900 30px/1.15 var(--f-title);
+        color: var(--paper);
+        -webkit-text-stroke: 6px var(--ink);
+        paint-order: stroke fill;
+        margin: 0 calc(-1 * var(--pad)) 22px;
+        padding: 12px var(--pad);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        background: var(--tone-light), var(--orange);
+        border-bottom: 3px solid var(--ink);
+      }
+      .sections > section.s:nth-of-type(even) h2 {
+        background: var(--tone-light), var(--red);
+      }
+      section.s h2::before {
+        content: "★★";
+        -webkit-text-stroke: 0;
+        font: 900 11px/1 var(--f-title);
+        letter-spacing: -1px;
+        color: var(--red);
+        background: var(--ball);
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        border: 2.5px solid var(--ink);
+        display: grid;
+        place-items: center;
+        flex: none;
+        box-shadow: inset -4px -4px 0 rgba(185, 79, 4, 0.35);
+      }
+      section.s h2 .acts {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+        -webkit-text-stroke: 0;
+      }
+
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 16px 18px;
+      }
+      .f {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+      .f > span:first-child {
+        font-size: 16px;
+        font-weight: 800;
+      }
+      .f.end {
+        justify-content: flex-end;
+      }
+      .check {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        font-size: 17px;
+        font-weight: 700;
+        grid-column: 1 / -1;
+      }
+      .check small {
+        display: block;
+        color: var(--mute);
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .check input {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 28px;
+        height: 28px;
+        margin: 0;
+        flex: none;
+        border: 3px solid var(--ink);
+        border-radius: 6px;
+        background: var(--field-bg);
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .check input:checked {
+        background: var(--red)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12.5l5 5L20 6.5' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / 20px no-repeat;
+      }
+      .check:hover input:not(:checked) {
+        background: var(--tint);
+      }
+      input[type="text"],
+      input[type="number"],
+      select {
+        font: 700 18px var(--f);
+        height: 50px;
+        padding: 0 14px;
+        border: 3px solid var(--ink);
+        border-radius: 8px;
+        background: var(--field-bg);
+        color: var(--ink);
+        width: 100%;
+        min-width: 0;
+        font-variant-numeric: tabular-nums;
+        box-shadow: inset 0 4px 0 var(--tint);
+      }
+      input[type="text"]:hover,
+      select:hover {
+        background-color: var(--tint);
+      }
+      input[type="text"]:focus,
+      input[type="number"]:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--red);
+        box-shadow: 0 0 0 4px #ffd3a8;
+      }
+      select {
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+        padding-right: 64px;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 9l7 7 7-7' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+            right 13px center / 20px no-repeat,
+          linear-gradient(var(--ink), var(--ink)) right 46px top / 3px 100%
+            no-repeat,
+          linear-gradient(var(--orange), var(--orange)) right top / 46px 100%
+            no-repeat,
+          var(--field-bg);
+      }
+      select:hover {
+        background-color: var(--tint);
+      }
+      select option {
+        font-weight: 500;
+      }
+      .num {
+        display: flex;
+        height: 50px;
+        border: 3px solid var(--ink);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--field-bg);
+        min-width: 0;
+      }
+      .num:focus-within {
+        border-color: var(--red);
+        box-shadow: 0 0 0 4px #ffd3a8;
+      }
+      .num input[type="number"] {
+        border: 0;
+        border-radius: 0;
+        height: 100%;
+        text-align: center;
+        padding: 0 4px;
+        box-shadow: none;
+        flex: 1 1 auto;
+        -moz-appearance: textfield;
+      }
+      .num input[type="number"]:focus {
+        box-shadow: none;
+      }
+      .num input::-webkit-inner-spin-button,
+      .num input::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      .num button {
+        flex: none;
+        width: 46px;
+        border: 0;
+        background: var(--orange);
+        color: var(--paper);
+        font: 900 24px/1 var(--f-title);
+        cursor: pointer;
+        padding: 0;
+      }
+      .num button:first-child {
+        border-right: 3px solid var(--ink);
+      }
+      .num button:last-child {
+        border-left: 3px solid var(--ink);
+      }
+      .num button:hover {
+        background: var(--orange-dark);
+      }
+      .num button:active {
+        background: var(--red);
+      }
+      .wide {
+        grid-column: 1 / -1;
+      }
+
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      :is(.chip, .dbtoggle) {
+        position: relative;
+        & input {
+          position: absolute;
+          opacity: 0;
+          pointer-events: none;
+        }
+        &:has(:focus-visible) {
+          outline: 3px solid var(--focus);
+          outline-offset: 3px;
+        }
+      }
+      .chip {
+        font: 700 17px var(--f);
+        padding: 7px 16px;
+        border-radius: 999px;
+        border: var(--line);
+        background: var(--field-bg);
+        color: var(--ink);
+        cursor: pointer;
+        text-align: left;
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        align-items: baseline;
+        max-width: 100%;
+      }
+      .chip:hover {
+        background: var(--tone), var(--field-bg);
+      }
+      .chip:has(:checked) {
+        background: var(--orange);
+        color: var(--paper);
+      }
+      .chip small {
+        font-size: 15px;
+        font-weight: 500;
+        color: var(--mute);
+      }
+      .chip:has(:checked) small {
+        color: var(--paper);
+      }
+      .chip.off-tree {
+        border-style: dashed;
+        color: var(--mute);
+      }
+      .chip.off-tree:has(:checked) {
+        background: var(--red);
+        border-style: solid;
+        color: var(--paper);
+      }
+      .chip.off-tree::after {
+        content: "can't learn";
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--red);
+      }
+      .chip.off-tree:has(:checked)::after {
+        color: var(--paper);
+      }
+      .sub {
+        font: 900 19px var(--f-title);
+        margin: 22px 0 10px;
+      }
+      .sub:first-of-type {
+        margin-top: 0;
+      }
+      .note {
+        font-size: 16px;
+        color: var(--mute);
+        margin: 14px 0 0;
+        max-width: 70ch;
+        &.lead {
+          margin: 0 0 12px;
+        }
+      }
+      section.s > :is(.fields, .chips, .dbrow) + .fields {
+        margin-top: 16px;
+      }
+
+      .warnbox {
+        background: var(--tint);
+        border: 3px solid var(--red);
+        padding: 14px 18px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        align-items: center;
+        font-size: 17px;
+        font-weight: 700;
+      }
+      .warnbox::before {
+        content: "!";
+        font: 900 22px/1 var(--f-title);
+        color: var(--paper);
+        background: var(--red);
+        width: 46px;
+        height: 46px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        clip-path: polygon(
+          50% 0,
+          61% 30%,
+          95% 15%,
+          72% 45%,
+          100% 62%,
+          66% 66%,
+          72% 100%,
+          50% 75%,
+          25% 98%,
+          31% 66%,
+          0 60%,
+          28% 44%,
+          6% 14%,
+          39% 30%
+        );
+      }
+      .warnbox span {
+        flex: 1 1 260px;
+      }
+
+      .status {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        background: var(--paper);
+        border: 3px solid var(--ink);
+        border-radius: 28px;
+        padding: 20px 22px;
+        margin-bottom: 18px;
+      }
+      .status::before,
+      .status::after {
+        content: "";
+        position: absolute;
+        left: 44px;
+        width: 0;
+        height: 0;
+        border-style: solid;
+      }
+      .status::before {
+        bottom: -24px;
+        border-width: 24px 18px 0 0;
+        border-color: var(--ink) transparent transparent;
+      }
+      .status::after {
+        bottom: -17px;
+        left: 47px;
+        border-width: 18px 13px 0 0;
+        border-color: var(--paper) transparent transparent;
+      }
+      .st {
+        font-size: 17px;
+        font-weight: 700;
+        &::before {
+          width: 14px;
+          border: 2px solid var(--ink);
+          translate: 0 1px;
+        }
+      }
+
+      .dbrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .dbtoggle {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        border: 2px dashed var(--ink);
+        background: var(--field-bg);
+        cursor: pointer;
+        font: 900 17px var(--f-title);
+        color: var(--mute);
+        display: grid;
+        place-items: center;
+      }
+      .dbtoggle:hover {
+        background: var(--tone), var(--field-bg);
+      }
+      .dbtoggle:has(:checked) {
+        background: var(--ball);
+        border: 3px solid var(--ink);
+        color: var(--paper);
+        -webkit-text-stroke: 4px var(--red);
+        paint-order: stroke fill;
+        box-shadow: inset -6px -6px 0 rgba(185, 79, 4, 0.35);
+      }
+
+      .tbl {
+        overflow-x: auto;
+        border: var(--line);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 17px;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--ink);
+        white-space: nowrap;
+      }
+      th {
+        font: 900 15px var(--f-title);
+        background: var(--tone), var(--tint);
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      details {
+        margin-top: 4px;
+      }
+      details summary {
+        cursor: pointer;
+        font-weight: 800;
+        font-size: 17px;
+        color: var(--red);
+      }
+      pre.hex {
+        font:
+          15px/1.6 ui-monospace,
+          Consolas,
+          monospace;
+        margin: 12px 0 0;
+        overflow-x: auto;
+        color: var(--mute);
+        border: var(--line);
+        padding: 14px;
+      }
+      .toast {
+        padding: 12px 22px;
+        border-width: 3px;
+        border-color: var(--ink);
+        border-radius: 999px;
+        font-size: 17px;
+        font-weight: 800;
+        text-align: center;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .chip,
+        .dbtoggle,
+        .tabs label {
+          transition:
+            background 0.12s,
+            color 0.12s;
+        }
+      }
+      .foot {
+        font-weight: 700;
+        & a {
+          text-decoration-thickness: 2px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>SDBZ CARD &amp; SRAM EDITOR</h1>
+      </header>
+      <nav class="tabs">
+        <label
+          ><input type="radio" name="tab" id="tab-card" checked />Card<small
+            >Your fighter, skills and Dragon Balls</small
+          ></label
+        >
+        <label
+          ><input type="radio" name="tab" id="tab-sram" />Arcade SRAM<small
+            >Unlocks and settings</small
+          ></label
+        >
+      </nav>
+
+      <div id="pane-card">
+        <div class="bar drop" id="cardbar">
+          <span class="file">
+            <span id="cardfile"></span>
+            <em id="cardnote"
+              ><span data-when="example" hidden
+                >This is an example. Open your own card to edit it.</span
+              ><span data-when="converted" hidden
+                >Converted to a .card.png from
+                <span data-when="dump" hidden>a card dump</span
+                ><span data-when="noid" hidden>a card file without an ID</span
+                ><span data-when="newid" hidden> (it got a new ID)</span>. Save
+                to keep it.</span
+              ></em
+            >
+          </span>
+          <input type="file" id="cardin" accept=".bin,.png" multiple hidden />
+          <button class="btn" id="cardopen">Open card</button>
+          <button class="btn" id="cardnew">New card</button>
+          <button class="btn primary" id="cardsave">Save card</button>
+        </div>
+        <div class="grid">
+          <div class="side">
+            <div class="preview" id="preview" hidden>
+              <img id="art" alt="Your card" />
+            </div>
+            <ul class="status" id="cardstatus">
+              <li class="st bad" data-when="notsdbz">
+                This isn't a Super DBZ card. The game will refuse it.
+              </li>
+              <li class="st warn" data-when="blank">
+                New card, not set up yet. The game sets it up the first time you
+                play.
+              </li>
+              <li class="st ok" data-when="sdbz">Super DBZ card</li>
+              <li class="st ok" data-when="good">Card data is in good shape</li>
+              <li class="st warn" data-when="unsaved">Changes not saved yet</li>
+              <li class="st warn" data-when="foreign">
+                Data came from another card. Saving moves it onto this one.
+              </li>
+              <li class="st bad" data-when="moved">
+                Moved to a new card. The game won't accept this one.
+              </li>
+              <li class="note" data-when="tip">
+                Tip: a .card.png file gets its image displayed here.
+              </li>
+            </ul>
+          </div>
+
+          <div class="sections" id="card">
+            <section class="s" id="newcard">
+              <h2>New card</h2>
+              <p class="note lead">
+                This card hasn't been used yet. Pick a fighter to set it up the
+                same way the game would: level 1, 500 plays and one random
+                Dragon Ball.
+              </p>
+              <div class="fields">
+                <label class="f"
+                  ><span>Fighter</span
+                  ><select id="regchar" data-fighters></select
+                ></label>
+                <div class="f end">
+                  <button type="button" class="btn small primary" id="setup">
+                    Set up card
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <div class="warnbox" id="legal" hidden>
+              <span
+                ><span data-text="who"></span> can't learn
+                <span data-text="skills"></span>. A card like this can freeze
+                the game on the character select screen.</span
+              >
+              <button type="button" class="btn small primary" id="strip">
+                Remove them
+              </button>
+            </div>
+
+            <div class="sections" id="game" data-base="0xd8">
+              <section class="s">
+                <h2>Fighter</h2>
+                <div class="fields">
+                  <label class="f" data-at="0x1b">
+                    <span>Character</span>
+                    <select id="char" data-fighters>
+                      <option data-other></option>
+                    </select>
+                  </label>
+                  <label class="f wide" title="+0a"
+                    ><span>Name on the card</span><input type="text" id="name"
+                  /></label>
+                  <div class="f" data-at="0x1e">
+                    <span>Level (1–8)</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        min="1"
+                        max="8"
+                        aria-label="Level"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x1c" data-size="2">
+                    <span>EXP</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="32767"
+                        aria-label="EXP"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x20" data-size="4">
+                    <span>Wins</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="99999"
+                        aria-label="Wins"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x24" data-size="4">
+                    <span>Losses</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="99999"
+                        aria-label="Losses"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x50" data-size="2">
+                    <span>Times played</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="999"
+                        aria-label="Times played"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-base="0x38" data-at="0x88" data-size="4">
+                    <span>Plays left on the card</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="9999"
+                        aria-label="Plays left on the card"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div id="namemsg">
+                  <p class="note" data-when="bad" hidden>
+                    The game can't show <span data-text="bad"></span>, so it was
+                    left out.
+                  </p>
+                  <p class="note" data-when="long" hidden>
+                    Too long: only the first 8 Japanese characters (or 16
+                    letters) fit.
+                  </p>
+                </div>
+                <p class="note" id="untested" hidden>
+                  This character can't normally be picked in the game, so cards
+                  with it are untested.
+                </p>
+                <p class="note">
+                  At level 5 you learn a new skill on your next play. You need
+                  2500 EXP per level (Cell needs 2000).
+                </p>
+              </section>
+
+              <section class="s">
+                <h2>Power level</h2>
+                <div class="fields">
+                  <label class="f wide" title="+28"
+                    ><span>Power level (up to 12 digits)</span
+                    ><input type="text" id="power" inputmode="numeric"
+                  /></label>
+                  <label class="check" data-at="0x04">
+                    <input type="checkbox" data-bits="1" />
+                    <span
+                      >Power level maxed out<small
+                        >Shown as 999,999,999,999</small
+                      ></span
+                    >
+                  </label>
+                  <label class="check" data-at="0x04">
+                    <input type="checkbox" data-bits="0" />
+                    <span
+                      >Moved to a new card<small
+                        >The game refuses cards whose data was moved to a new
+                        card</small
+                      ></span
+                    >
+                  </label>
+                </div>
+              </section>
+
+              <section class="s" id="skills">
+                <h2>
+                  Skills
+                  <span class="acts" id="skillacts">
+                    <button type="button" class="btn small" id="learnall">
+                      Learn everything
+                    </button>
+                    <button type="button" class="btn small" id="forgetall">
+                      Forget all
+                    </button>
+                  </span>
+                </h2>
+                <div class="sub">Special moves</div>
+                <div class="moves" data-at="0x34" data-tree="34">
+                  <div class="chips" data-for="1">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Spirit Bomb</span
+                      ><small>元気玉</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Rapid Punch</span
+                      ><small>爆連拳</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Kiai Cannon</span
+                      ><small>気合い砲</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="3" /><span
+                        >Placed Kamehameha</span
+                      ><small>配置かめはめ波</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="4" /><span
+                        >Instant Transmission</span
+                      ><small>瞬間移動</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="2">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Final Flash</span
+                      ><small>ファイナルフラッシュ</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span>Endive</span
+                      ><small>エンダイブ</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Big Bang Attack</span
+                      ><small>ビッグバンアタック</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="3" /><span
+                        >Stalk Energy</span
+                      ><small>ストークエナジー</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="3">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Demon King Awakening Rush</span
+                      ><small>大魔王覚醒乱舞</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Maden Geki</span
+                      ><small>魔電撃</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Masoukoudan</span
+                      ><small>魔操光弾</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="4">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Solar Flare</span
+                      ><small>太陽拳</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Homing Ki Blast</span
+                      ><small>追尾気功波</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Afterimage</span
+                      ><small>残像拳</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="5">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Super Kamehameha</span
+                      ><small>超かめはめ波</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Renkidan</span
+                      ><small>練気弾</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Renkoudan</span
+                      ><small>連交弾</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="9">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Daichi Retsuzan</span
+                      ><small>大地裂斬</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Red Sphere</span
+                      ><small>レッドスフィア</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="10">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Nyoibo Whirlwind</span
+                      ><small>如意棒大旋風</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Hakke Shoufuu</span
+                      ><small>八卦召風</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Tsuuten Uzu</span
+                      ><small>通天渦</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="12">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Spin Blade</span
+                      ><small>スピンブレード</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Cannon Shot</span
+                      ><small>キャノンショット</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Cyclone Blast</span
+                      ><small>サイクロンブラスト</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="22">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Barrier</span
+                      ><small>バリヤー</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span>Endive</span
+                      ><small>エンダイブ</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Solar Flare</span
+                      ><small>太陽拳</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="3" /><span
+                        >Execution</span
+                      ><small>エクセキューション</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="4" /><span
+                        >Psychokinesis</span
+                      ><small>サイコキネシス</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="5" /><span
+                        >Instant Transmission</span
+                      ><small>瞬間移動</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="23">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Grand Tempest</span
+                      ><small>グランドテンペスト</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Armor Mode</span
+                      ><small>アーマーモード</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Speed Mode</span
+                      ><small>スピードモード</small></label
+                    >
+                  </div>
+                  <div class="chips" data-for="24 25">
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="0" /><span
+                        >Surround Attack</span
+                      ><small>サラウンドアタック</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="1" /><span
+                        >Infinity Break</span
+                      ><small>インフィニティブレイク</small></label
+                    >
+                    <label class="chip"
+                      ><input type="checkbox" data-bits="2" /><span
+                        >Rising Sun</span
+                      ><small>ライジングサン</small></label
+                    >
+                  </div>
+                </div>
+                <div class="moves" data-at="0x35" data-tree="53">
+                  <div data-for="12">
+                    <div class="sub">Sword (pick one)</div>
+                    <div class="chips">
+                      <label class="chip"
+                        ><input type="checkbox" data-bits="1" /><span
+                          >Laser Sword</span
+                        ><small>レーザーソード</small></label
+                      >
+                      <label class="chip"
+                        ><input type="checkbox" data-bits="2" /><span
+                          >Katana</span
+                        ><small>日本刀</small></label
+                      >
+                    </div>
+                  </div>
+                </div>
+                <div class="sub">Boosts</div>
+                <div class="chips" data-at="0x3c" data-size="2" data-tree="60">
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="0" /><span
+                      >Attack up</span
+                    ><small>攻撃力アップ</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="1" /><span
+                      >Defense up</span
+                    ><small>防御力アップ</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="2" /><span
+                      >Faster action gauge</span
+                    ><small>行動力超回復</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="3" /><span
+                      >Bigger action gauge</span
+                    ><small>行動力アップ</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="4" /><span
+                      >Start with more super gauge</span
+                    ><small>超必ゲージ増量</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="5" /><span
+                      >More super gauge when attacking</span
+                    ><small>超必ゲージ攻性増加</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="6" /><span
+                      >More super gauge when hit</span
+                    ><small>超必ゲージ防性増加</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="7" /><span
+                      >Faster on the ground</span
+                    ><small>地上速度アップ</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="8" /><span
+                      >Faster in the air</span
+                    ><small>舞空速度アップ</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="9" /><span
+                      >Heavier (harder to juggle)</span
+                    ><small>体重増加</small></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="10" /><span
+                      >Launch higher</span
+                    ><small>浮かせ能力アップ</small></label
+                  >
+                </div>
+                <div class="sub">Abilities</div>
+                <div
+                  class="chips"
+                  data-at="0x3e"
+                  data-size="2"
+                  data-tree="62"
+                  data-abilities
+                ></div>
+                <p class="note">
+                  Dashed ones are skills this fighter can't learn in the game.
+                  Omega Charge and Ki Absorb can come from Shenron, so anyone
+                  can have them.
+                </p>
+              </section>
+
+              <section class="s">
+                <h2>Learned from other cards</h2>
+                <div class="fields">
+                  <label class="f wide" title="+38">
+                    <span>Borrowed special move (one at a time)</span>
+                    <select id="sig">
+                      <option value="-1">None</option>
+                      <option value="1">Kamehameha かめはめ波 (Goku)</option>
+                      <option value="2">
+                        G. Slicer Ｇ．スライサー (Vegeta)
+                      </option>
+                      <option value="3">Majin Kekkai 魔神結界 (Piccolo)</option>
+                      <option value="4">Destructo Disc 気円斬 (Krillin)</option>
+                      <option value="5">Ryushoha 龍翔破 (Gohan)</option>
+                      <option value="9">
+                        Flex Laser フレックスレーザー (Freeza)
+                      </option>
+                      <option value="10">
+                        Kikou Slugger 気功スラッガー (Chi-Chi)
+                      </option>
+                      <option value="12">
+                        Aura Smash オーラスマッシュ (Trunks)
+                      </option>
+                      <option value="22">
+                        Interrupter インタラプター (Cell)
+                      </option>
+                      <option value="23">
+                        Mega Tackle メガタックル (Android 16)
+                      </option>
+                      <option value="24">
+                        Avenging Hawk アベンジングホーク (Android 17)
+                      </option>
+                      <option value="25">
+                        Infinity Hold インフィニティホールド (Android 18)
+                      </option>
+                      <option value="-2" data-unusual>
+                        Something unusual (leave as is)
+                      </option>
+                    </select>
+                  </label>
+                </div>
+                <div class="sub">Borrowed abilities</div>
+                <div
+                  class="chips"
+                  data-at="0x40"
+                  data-size="2"
+                  data-abilities
+                ></div>
+                <p class="note">
+                  In the game you get these by putting a friend's card on the
+                  reader next to yours.
+                </p>
+              </section>
+
+              <section class="s">
+                <h2>Dragon Balls</h2>
+                <p class="note lead">
+                  The balls on this card. Every card played on an arcade adds
+                  its balls there; once all seven are found, Shenron appears and
+                  grants a wish.
+                </p>
+                <div class="dbrow" data-at="0x42">
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="0" />1★</label
+                  >
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="1" />2★</label
+                  >
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="2" />3★</label
+                  >
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="3" />4★</label
+                  >
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="4" />5★</label
+                  >
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="5" />6★</label
+                  >
+                  <label class="dbtoggle"
+                    ><input type="checkbox" data-bits="6" />7★</label
+                  >
+                </div>
+                <div class="fields">
+                  <label class="check" data-at="0x42">
+                    <input type="checkbox" data-bits="7" />
+                    <span>
+                      Dragon Balls sealed
+                      <small>
+                        After Shenron grants a wish, the card's balls are sealed
+                        (封印) and stop counting for a while. When the seal runs
+                        out the game says ドラゴンボールの封印が解除された！
+                        (“The Dragon Balls' seal has been lifted!”).
+                      </small>
+                    </span>
+                  </label>
+                  <div class="f" data-at="0x43">
+                    <span>Plays left on the seal</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        aria-label="Plays left on the seal"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="s">
+                <h2>Shenron's wishes</h2>
+                <p class="note lead">
+                  Wishes this card has already been granted.
+                </p>
+                <div class="chips" data-at="0x48" data-size="4">
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="0" /><span
+                      >Ultimate power</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="1" /><span
+                      >Absorb your rival's ki</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="2" /><span
+                      >Start training over</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="5" /><span
+                      >New outfit colour</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="6" /><span
+                      >Show my record</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="7" /><span
+                      >Hide my record</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="8" /><span
+                      >Eternal life (does nothing in this version)</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="9" /><span
+                      >Full EXP after the next skill</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="10" /><span
+                      >New name next time</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="11" /><span
+                      >Double EXP for 6 plays</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="12" /><span
+                      >New scouter</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input type="checkbox" data-bits="13" /><span
+                      >The last scouter</span
+                    ></label
+                  >
+                </div>
+                <div class="fields">
+                  <div class="f" data-at="0x4d">
+                    <span>Outfit colours unlocked (0–6)</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="6"
+                        aria-label="Outfit colours unlocked"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x52">
+                    <span>Outfit colour worn</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="6"
+                        aria-label="Outfit colour worn"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x4c">
+                    <span>Level before starting over</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="8"
+                        aria-label="Level before starting over"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div class="f" data-at="0x4e">
+                    <span>Double-EXP plays used</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="6"
+                        aria-label="Double-EXP plays used"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p class="note">
+                  Ultimate power and Absorb ki also give their ability (Omega
+                  Charge / Ki Absorb) under Skills.
+                </p>
+              </section>
+            </div>
+
+            <section class="s">
+              <h2>Advanced</h2>
+              <details>
+                <summary>Card ID and number</summary>
+                <div class="fields">
+                  <label class="f wide" title="UID, page 0"
+                    ><span>Card ID</span><input type="text" id="uid"
+                  /></label>
+                  <!-- page 6, big-endian -->
+                  <div class="f" data-at="0x34" data-size="4" data-be>
+                    <span>Card number</span>
+                    <div class="num">
+                      <button
+                        type="button"
+                        data-step="-1"
+                        tabindex="-1"
+                        aria-label="Less"
+                      >
+                        −</button
+                      ><input
+                        type="number"
+                        max="99999999"
+                        aria-label="Card number"
+                      /><button
+                        type="button"
+                        data-step="1"
+                        tabindex="-1"
+                        aria-label="More"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <p class="note">
+                  Each card has its own ID; The arcade's save recognise the card
+                  by it. Only change it if you know why.
+                </p>
+                <details id="raw">
+                  <summary>Show the card's raw data</summary>
+                  <pre class="hex" id="hex"></pre>
+                </details>
+              </details>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div id="pane-sram">
+        <div class="bar drop" id="srambar">
+          <span class="file">
+            <span id="sramfile"></span>
+            <em id="sramnote"
+              >Example of a new arcade. Open your sram.bin to make changes.</em
+            >
+          </span>
+          <input type="file" id="sramin" accept=".bin" hidden />
+          <button class="btn" id="sramopen">Open sram.bin</button>
+          <button class="btn" id="sramunlock">Unlock everything</button>
+          <button class="btn primary" id="sramsave">Save sram.bin</button>
+        </div>
+        <div class="sections" id="sram" data-base="0x180">
+          <div class="warnbox" id="notsave" hidden>
+            <span
+              >This doesn't look like a Super DBZ arcade save. The game would
+              wipe it and start fresh.</span
+            >
+          </div>
+
+          <section class="s">
+            <h2>
+              Secret fighters
+              <span class="acts"
+                ><button
+                  type="button"
+                  class="btn small primary"
+                  id="unlockboth"
+                >
+                  Unlock both
+                </button></span
+              >
+            </h2>
+            <div class="chips" data-at="0x14" data-size="4">
+              <label class="chip"
+                ><input type="checkbox" data-bits="0" /><span
+                  >Android 17 shows up as an opponent</span
+                ><small>after 20 days</small></label
+              >
+              <label class="chip"
+                ><input type="checkbox" data-bits="1" /><span
+                  >Android 17 is playable</span
+                ><small>after 30 days</small></label
+              >
+              <label class="chip"
+                ><input type="checkbox" data-bits="2" /><span
+                  >Chi-Chi shows up as an opponent</span
+                ><small>after 50 days</small></label
+              >
+              <label class="chip"
+                ><input type="checkbox" data-bits="3" /><span
+                  >Chi-Chi is playable</span
+                ><small>after 60 days</small></label
+              >
+            </div>
+            <div class="fields">
+              <div class="f" data-at="0x18" data-size="4">
+                <span>Days the arcade has been open</span>
+                <div class="num">
+                  <button
+                    type="button"
+                    data-step="-1"
+                    tabindex="-1"
+                    aria-label="Less"
+                  >
+                    −</button
+                  ><input
+                    type="number"
+                    max="9999"
+                    aria-label="Days open"
+                  /><button
+                    type="button"
+                    data-step="1"
+                    tabindex="-1"
+                    aria-label="More"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p class="note">
+              On a real arcade these unlock by themselves over time: a day
+              counts once the machine has been on for 5 hours.
+            </p>
+          </section>
+
+          <section class="s">
+            <h2>
+              Dragon Balls at this arcade
+              <span class="acts"
+                ><button type="button" class="btn small primary" id="wake">
+                  Wake them up
+                </button></span
+              >
+            </h2>
+            <div class="fields">
+              <label class="f wide" data-at="0x10">
+                <span>Dragon Balls are…</span>
+                <select>
+                  <option value="0">
+                    Ready: Dragon Balls can be collected
+                  </option>
+                  <option value="1">
+                    Sleeping: they wake up after some plays
+                  </option>
+                  <option value="2">All 7 found: Shenron appears next</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <div class="f" data-at="0x0f">
+                <span>Plays until they wake up</span>
+                <div class="num">
+                  <button
+                    type="button"
+                    data-step="-1"
+                    tabindex="-1"
+                    aria-label="Less"
+                  >
+                    −</button
+                  ><input
+                    type="number"
+                    max="127"
+                    aria-label="Plays until they wake up"
+                  /><button
+                    type="button"
+                    data-step="1"
+                    tabindex="-1"
+                    aria-label="More"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="sub">Balls already found here</div>
+            <div class="dbrow" data-at="0x0e">
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="0" />1★</label
+              >
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="1" />2★</label
+              >
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="2" />3★</label
+              >
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="3" />4★</label
+              >
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="4" />5★</label
+              >
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="5" />6★</label
+              >
+              <label class="dbtoggle"
+                ><input type="checkbox" data-bits="6" />7★</label
+              >
+            </div>
+            <p class="note">
+              A brand-new arcade starts with the Dragon Balls asleep for about
+              50 plays. After Shenron grants a wish they scatter and sleep again
+              for 75 to 94 plays.
+            </p>
+          </section>
+
+          <section class="s">
+            <h2>Game settings</h2>
+            <div class="fields">
+              <label class="f" data-at="0x06">
+                <span>Difficulty (1 player)</span>
+                <select>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x07">
+                <span>Damage (versus)</span>
+                <select>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x08">
+                <span>Round time</span>
+                <select>
+                  <option value="0">45 seconds</option>
+                  <option value="1">60 seconds</option>
+                  <option value="2">80 seconds</option>
+                  <option value="3">99 seconds</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x09">
+                <span>Rounds (1 player)</span>
+                <select>
+                  <option value="0">3 rounds</option>
+                  <option value="1">5 rounds</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x0a">
+                <span>Rounds (versus)</span>
+                <select>
+                  <option value="0">3 rounds</option>
+                  <option value="1">5 rounds</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x0b">
+                <span>Stage select</span>
+                <select>
+                  <option value="0">On</option>
+                  <option value="1">Off</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x04">
+                <span>Sound during demo</span>
+                <select>
+                  <option value="0">On</option>
+                  <option value="1">Off</option>
+                  <option data-other></option>
+                </select>
+              </label>
+              <label class="f" data-at="0x05">
+                <span>Event mode</span>
+                <select>
+                  <option value="0">On</option>
+                  <option value="1">Off</option>
+                  <option data-other></option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section class="s" id="remembered">
+            <h2>
+              Cards this arcade remembers
+              <span class="acts"
+                ><button type="button" class="btn small" id="forgetcards">
+                  Forget all
+                </button></span
+              >
+            </h2>
+            <div class="tbl">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fighter</th>
+                    <th>Name</th>
+                    <th>Level</th>
+                    <th>Plays left</th>
+                    <th>Card ID</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="cards"></tbody>
+              </table>
+            </div>
+            <p class="note">
+              The arcade keeps a copy of the last 20 cards played on it and can
+              put that copy back on the card. If your card edits get undone,
+              forget the card here.
+            </p>
+            <p class="note lead" id="nocards">
+              None yet. The arcade keeps a copy of the last 20 cards played on
+              it.
+            </p>
+          </section>
+        </div>
+      </div>
+      <footer class="foot">
+        <a href="../">← All editors</a>
+        <a href="https://github.com/Keropon/2x6-editor/tree/main/sdbz-editor"
+          >Source on GitHub</a
+        >
+      </footer>
+    </div>
+    <output class="toast" hidden></output>
+    <template id="msg-uid"><p>A card ID is 16 characters (0–9, a–f).</p></template>
+    <template id="msg-notcard">
+      <p><span data-text="name"></span> doesn't look like a Super DBZ card file.</p>
+    </template>
+    <template id="msg-pngonly">
+      <p>Open the card's .bin together with its .card.png.</p>
+    </template>
+    <template id="msg-notsram">
+      <p>
+        <span data-text="name"></span> isn't an arcade save. sram.bin is exactly
+        32 KB.
+      </p>
+    </template>
+    <template id="msg-illegal">
+      <p>
+        Saved, but this fighter has skills it can't learn. The game may freeze
+        on this card.
+      </p>
+    </template>
+    <template id="msg-unlocked">
+      <p>
+        Android 17 and Chi-Chi unlocked and Dragon Balls woken up. Save to keep
+        it.
+      </p>
+    </template>
+    <a id="download" hidden></a>
+
+    <template id="fighters">
+      <option value="1" data-jp="孫悟空">Goku 孫悟空</option>
+      <option value="2" data-jp="ベジータ">Vegeta ベジータ</option>
+      <option value="3" data-jp="ピッコロ">Piccolo ピッコロ</option>
+      <option value="4" data-jp="クリリン">Krillin クリリン</option>
+      <option value="5" data-jp="孫悟飯">Gohan 孫悟飯</option>
+      <option value="9" data-jp="フリーザ">Freeza フリーザ</option>
+      <option value="10" data-jp="チチ">Chi-Chi チチ</option>
+      <option value="11" data-jp="メカフリーザ">
+        Mecha Freeza メカフリーザ
+      </option>
+      <option value="12" data-jp="トランクス">Trunks トランクス</option>
+      <option value="16" data-jp="大猿">Oozaru 大猿</option>
+      <option value="22" data-jp="セル">Cell セル</option>
+      <option value="23" data-jp="人造人間１６号">
+        Android 16 人造人間１６号
+      </option>
+      <option value="24" data-jp="人造人間１７号">
+        Android 17 人造人間１７号
+      </option>
+      <option value="25" data-jp="人造人間１８号">
+        Android 18 人造人間１８号
+      </option>
+    </template>
+    <template id="abilities">
+      <label class="chip"
+        ><input type="checkbox" data-bits="0" /><span>Wall Smash</span
+        ><small>ウォールスマッシュ</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="1" /><span>Super Cancel</span
+        ><small>スーパーキャンセル</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="2" /><span>Guard Cancel</span
+        ><small>ガードキャンセル</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="3" /><span>Senzu Bean</span
+        ><small>仙豆</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="4" /><span>Shield Sprint</span
+        ><small>シールドスプリント</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="5" /><span>Switch Guard</span
+        ><small>スイッチガード</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="6" /><span>Armor Strike</span
+        ><small>アーマーストライク</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="7" /><span>Omega Charge</span
+        ><small>オメガチャージ</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="8" /><span>Assault Style</span
+        ><small>アサルトスタイル</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="9" /><span>Infinite Rage</span
+        ><small>インフィニットレイジ</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="10" /><span>Ki Absorb</span
+        ><small>気力吸収</small></label
+      >
+      <label class="chip"
+        ><input type="checkbox" data-bits="11" /><span>Enhanced Force</span
+        ><small>エンハンスドフォース</small></label
+      >
+    </template>
+    <template id="card-row">
+      <tr>
+        <td data-text="fighter"></td>
+        <td data-text="name"></td>
+        <td data-text="level"></td>
+        <td data-text="left"></td>
+        <td data-text="uid"></td>
+        <td><button type="button" class="btn small">Forget</button></td>
+      </tr>
+    </template>
+
+    <script type="module">
+      import {
+        $,
+        dv,
+        toast,
+        clone,
+        fill,
+        show,
+        bind,
+        hexdump,
+        offer,
+        pickFiles,
+        dropFiles,
+        bytesOf,
+      } from "../shared/base.js";
+
+      const fighter = (id) =>
+        $("fighters").content.querySelector(`option[value="${id}"]`);
+      const enName = (id) => {
+        const o = fighter(id);
+        return o ? o.textContent.replace(o.dataset.jp, "").trim() : "?";
+      };
+      for (const s of document.querySelectorAll("[data-fighters]"))
+        s.prepend($("fighters").content.cloneNode(true));
+      for (const c of document.querySelectorAll("[data-abilities]"))
+        c.append($("abilities").content.cloneNode(true));
+
+      const TREE = {
+        1: { 34: [0, 1, 2, 3, 4], 0x3c: [0, 6, 8], 0x3e: [3, 6, 11] },
+        2: { 34: [0, 1, 2, 3], 0x3c: [0, 2, 4, 5], 0x3e: [1, 4, 9] },
+        3: { 34: [0, 1, 2], 0x3c: [0, 2, 3, 4, 7, 10], 0x3e: [0, 2, 8] },
+        4: { 34: [0, 1, 2], 0x3c: [1, 4, 5, 7], 0x3e: [3, 5, 9] },
+        5: { 34: [0, 1, 2], 0x3c: [3, 4, 5, 6], 0x3e: [1, 3, 8] },
+        9: { 34: [0, 1], 0x3c: [0, 1, 5, 6, 9], 0x3e: [0, 2, 9] },
+        10: { 34: [0, 1, 2], 0x3c: [1, 3, 5, 9], 0x3e: [2, 5, 9] },
+        12: {
+          34: [0, 1, 2],
+          0x3c: [0, 2, 3, 7],
+          0x3e: [0, 4, 11],
+          0x35: [1, 2],
+        },
+        22: {
+          34: [0, 1, 2, 3, 4, 5],
+          0x3c: [0, 1, 7, 9, 10],
+          0x3e: [1, 4, 11],
+        },
+        23: { 34: [0, 1, 2], 0x3c: [0, 3, 7, 9], 0x3e: [5, 6, 9] },
+        24: {
+          34: [0, 1, 2],
+          0x3c: [0, 1, 3, 4, 5, 6, 7, 9, 10],
+          0x3e: [0, 6, 11],
+        },
+        25: { 34: [0, 1, 2], 0x3c: [0, 4, 7, 9, 10], 0x3e: [4, 6, 8] },
+      };
+      const WISH_SYS = [7, 10];
+      const allowed = (t, key) =>
+        (t[key] ?? []).concat(key === 0x3e ? WISH_SYS : []);
+      const bitMask = (a) => a.reduce((m, b) => m | (1 << b), 0);
+
+      const PAGE = 8,
+        CARD_LEN = 78 * PAGE,
+        H = 7 * PAGE,
+        D = 27 * PAGE,
+        DLEN = 0x98;
+      const SIGB = [0x95, 0x71, 0x54, 0x10];
+      const HDR_TXT = [
+        "BANPRESTO CO.,LTD",
+        "DRAGON BALL Z",
+        "Ver.0.00A",
+        "20051127",
+      ];
+      const hex = (b, sep = " ") =>
+        Array.from(b, (x) => x.toString(16).padStart(2, "0")).join(sep);
+      const putStr = (b, o, s, n) => {
+        b.fill(0, o, o + n);
+        b.set(
+          Array.from(s, (c) => c.charCodeAt(0)),
+          o,
+        );
+      };
+      const getStr = (b, o, n) =>
+        String.fromCharCode(...b.subarray(o, o + n)).replace(/\0[^]*/, "");
+
+      const sjisDec = new TextDecoder("shift_jis");
+      let SJIS_ENC = null;
+      function sjisEncode(str) {
+        if (!SJIS_ENC) {
+          SJIS_ENC = new Map();
+          for (let c = 0x20; c < 0x7f; c++)
+            SJIS_ENC.set(String.fromCharCode(c), [c]);
+          const leads = [...Array(0x1f).keys()]
+            .map((i) => 0x81 + i)
+            .concat([...Array(0x10).keys()].map((i) => 0xe0 + i));
+          for (const hi of leads)
+            for (let lo = 0x40; lo <= 0xfc; lo++) {
+              if (lo === 0x7f) continue;
+              const ch = sjisDec.decode(new Uint8Array([hi, lo]));
+              if (ch.length === 1 && ch !== "�" && !SJIS_ENC.has(ch))
+                SJIS_ENC.set(ch, [hi, lo]);
+            }
+        }
+        const out = [],
+          bad = [];
+        for (const ch of str) {
+          const e = SJIS_ENC.get(ch);
+          if (e) out.push(...e);
+          else bad.push(ch);
+        }
+        return { bytes: out, bad };
+      }
+      const sjisDecode = (b) => {
+        const n = b.indexOf(0);
+        return sjisDec.decode(n < 0 ? b : b.subarray(0, n));
+      };
+      function signedSum(b) {
+        let s = 0;
+        for (const x of b) s += x > 127 ? x - 256 : x;
+        return s >>> 0;
+      }
+
+      let card = null,
+        cardName = "",
+        cardExample = false,
+        cardNote = [];
+      const gd = () => card.subarray(D, D + DLEN);
+      const isBlank = () => card.subarray(H, H + 0x238).every((x) => x === 0);
+      const sigOk = () =>
+        card[32] === SIGB[0] &&
+        card[33] === SIGB[1] &&
+        card[34] === SIGB[2] &&
+        (card[35] & 0xf0) === 0x10;
+
+      function newUid(b) {
+        crypto.getRandomValues(b.subarray(0, 8));
+        b[0] = 0x04;
+      }
+      function newBlank() {
+        const b = new Uint8Array(CARD_LEN);
+        newUid(b);
+        b.set(SIGB, 32);
+        dv(b).setUint32(
+          6 * PAGE + 4,
+          crypto.getRandomValues(new Uint32Array(1))[0] % 100000000,
+        );
+        return b;
+      }
+      function register(b, chId) {
+        b.fill(0, H, H + 0xa0);
+        HDR_TXT.forEach((s, i) => putStr(b, H + i * 0x20, s, 0x20));
+        b.copyWithin(H + 0x80, 0, 8);
+        dv(b).setInt32(H + 0x88, 500, true);
+        b.copyWithin(H + 0x90, 6 * PAGE, 7 * PAGE);
+        b.copyWithin(H + 0x98, 4 * PAGE, 5 * PAGE);
+        const d = b.subarray(D, D + DLEN);
+        d.fill(0);
+        d[0] = 3;
+        d[0x1e] = 1;
+        setChar(d, chId);
+        d[0x42] = 1 << (crypto.getRandomValues(new Uint8Array(1))[0] % 7);
+      }
+      function setChar(d, id) {
+        d[0x1b] = id & 0xff;
+        d.fill(0, 0x0a, 0x1b);
+        d.set(sjisEncode(fighter(id).dataset.jp).bytes.slice(0, 16), 0x0a);
+      }
+      function finalizeCard(b = card) {
+        if (b.subarray(H, H + 0x238).every((x) => x === 0)) return;
+        const d = b.subarray(D, D + DLEN);
+        d.set(b.subarray(0, 8), 0x84);
+        d.set(b.subarray(6 * PAGE, 7 * PAGE), 0x8c);
+        b.copyWithin(H + 0x80, 0, 8);
+        b.copyWithin(H + 0x90, 6 * PAGE, 7 * PAGE);
+        b.copyWithin(H + 0x98, 4 * PAGE, 5 * PAGE);
+        dv(b).setUint32(H + 0x8c, signedSum(d), true);
+      }
+      function exampleCard() {
+        const b = newBlank();
+        register(b, 1);
+        const d = b.subarray(D, D + DLEN),
+          v = dv(d);
+        d[0x1e] = 5;
+        v.setInt16(0x1c, 1800, true);
+        v.setInt32(0x20, 37, true);
+        v.setInt32(0x24, 9, true);
+        v.setInt16(0x50, 46, true);
+        d.set([5, 4, 8, 6, 2, 1, 0, 0, 0, 0, 0, 0], 0x28);
+        d[0x34] = 0b10001;
+        d[0x3c] = 0b1;
+        d[0x42] = 0b0100110;
+        finalizeCard(b);
+        return b;
+      }
+      function toHiTouch(b) {
+        let out = b;
+        const how = [];
+        if (b.length === 74 * PAGE) {
+          out = new Uint8Array(CARD_LEN);
+          out.set(b, 4 * PAGE);
+          how.push("dump");
+        } else if (b.length !== CARD_LEN) return null;
+        if (out.subarray(0, 8).every((x) => !x)) {
+          const nz = (o) => !out.subarray(o, o + 8).every((x) => !x);
+          if (!how.length) how.push("noid");
+          if (nz(D + 0x84)) out.copyWithin(0, D + 0x84, D + 0x8c);
+          else if (nz(H + 0x80)) out.copyWithin(0, H + 0x80, H + 0x88);
+          else {
+            newUid(out);
+            how.push("newid");
+          }
+        }
+        return { bytes: out, how };
+      }
+
+      addEventListener("click", (e) => {
+        const b = e.target.closest(".num button");
+        if (!b) return;
+        const i = b.parentElement.querySelector("input");
+        i.value = Math.min(
+          +i.max,
+          Math.max(+i.min, +i.value + b.dataset.step * (e.shiftKey ? 10 : 1)),
+        );
+        i.dispatchEvent(new Event("input"));
+      });
+
+      function illegalBits() {
+        const d = gd(),
+          t = TREE[d[0x1b]],
+          out = [];
+        if (!t) return out;
+        for (const box of $("skills").querySelectorAll("[data-tree]")) {
+          const key = +box.dataset.tree,
+            ok = allowed(t, key),
+            at = +box.dataset.at,
+            size = +(box.dataset.size ?? 1),
+            v = size === 2 ? dv(d).getUint16(at, true) : d[at];
+          for (let i = 0; i < 8 * size; i++)
+            if ((v >> i) & 1 && !ok.includes(i)) {
+              const all = [...box.querySelectorAll(`[data-bits="${i}"]`)];
+              const chip = all.find((c) => !c.closest("[hidden]")) ?? all[0];
+              out.push(
+                chip?.nextElementSibling.textContent ?? "an unknown skill",
+              );
+            }
+        }
+        if ((d[0x35] & 6) === 6) out.push("both swords");
+        return out;
+      }
+
+      function changed() {
+        const blank = isBlank(),
+          sdbz = sigOk();
+        $("cardfile").textContent = cardName;
+        show(
+          $("cardnote"),
+          ...(cardExample
+            ? ["example"]
+            : cardNote.length
+              ? ["converted", ...cardNote]
+              : []),
+        );
+        $("newcard").hidden = !blank;
+        $("game").hidden = $("raw").hidden = blank;
+        const on = [];
+        if (!sdbz) on.push("notsdbz");
+        else if (blank) on.push("blank");
+        else {
+          const d = gd();
+          on.push(
+            "sdbz",
+            dv(card).getUint32(H + 0x8c, true) === signedSum(d)
+              ? "good"
+              : "unsaved",
+          );
+          if (hex(d.subarray(0x84, 0x8c)) !== hex(card.subarray(0, 8)))
+            on.push("foreign");
+          if (d[4] & 1) on.push("moved");
+          if ($("preview").hidden) on.push("tip");
+        }
+        show($("cardstatus"), ...on);
+        if (blank) return;
+
+        const d = gd(),
+          ch = d[0x1b],
+          t = TREE[ch];
+        for (const g of $("skills").querySelectorAll("[data-for]"))
+          g.hidden = !g.dataset.for.split(" ").includes(String(ch));
+        for (const box of $("skills").querySelectorAll("[data-tree]"))
+          for (const i of box.querySelectorAll("input"))
+            i.parentElement.classList.toggle(
+              "off-tree",
+              !!t && !allowed(t, +box.dataset.tree).includes(+i.dataset.bits),
+            );
+        $("skillacts").hidden = !t;
+        $("untested").hidden = !!t;
+        const bad = illegalBits();
+        $("legal").hidden = !bad.length;
+        fill($("legal"), { who: enName(ch), skills: bad.join(", ") });
+        if ($("raw").open)
+          $("hex").textContent = hexdump(
+            d,
+            (o) => "+" + o.toString(16).padStart(2, "0"),
+          );
+      }
+      const refreshCard = bind($("card"), () => card, changed);
+      $("raw").addEventListener("toggle", changed);
+
+      function renderCard() {
+        refreshCard();
+        if (!isBlank()) {
+          const d = gd();
+          $("name").value = sjisDecode(d.subarray(0x0a, 0x1b));
+          $("namemsg").hidden = true;
+          $("power").value = BigInt(
+            Array.from(d.subarray(0x28, 0x34)).reverse().join(""),
+          ).toString();
+          const sig = dv(d).getUint32(0x38, true),
+            b = Math.log2(sig);
+          $("sig").value = sig ? b : -1;
+          if (!sig || $("sig").value !== String(b))
+            $("sig").value = sig ? -2 : -1;
+          $("sig").querySelector("[data-unusual]").hidden =
+            $("sig").value !== "-2";
+        }
+        $("uid").value = hex(card.subarray(0, 8), "");
+        changed();
+      }
+
+      $("char").addEventListener("change", () => {
+        setChar(gd(), +$("char").value);
+        renderCard();
+      });
+      $("setup").addEventListener("click", () => {
+        register(card, +$("regchar").value);
+        renderCard();
+      });
+      $("name").addEventListener("input", () => {
+        const d = gd(),
+          e = sjisEncode($("name").value);
+        let b = e.bytes.slice(0, 16);
+        if (e.bytes.length > 16) {
+          let i = 0;
+          while (i < 16)
+            i +=
+              e.bytes[i] >= 0x81 && (e.bytes[i] <= 0x9f || e.bytes[i] >= 0xe0)
+                ? 2
+                : 1;
+          if (i > 16) b = b.slice(0, 15);
+        }
+        d.fill(0, 0x0a, 0x1b);
+        d.set(b, 0x0a);
+        fill($("namemsg"), { bad: e.bad.join(" ") });
+        show(
+          $("namemsg"),
+          e.bad.length ? "bad" : e.bytes.length > 16 && "long",
+        );
+        changed();
+      });
+      $("power").addEventListener("input", () => {
+        const s = $("power")
+          .value.replace(/\D/g, "")
+          .slice(-12)
+          .padStart(12, "0");
+        gd().set(Array.from(s, Number).reverse(), 0x28);
+        changed();
+      });
+      $("sig").addEventListener("change", () => {
+        const b = +$("sig").value;
+        if (b >= -1) dv(gd()).setUint32(0x38, b < 0 ? 0 : (1 << b) >>> 0, true);
+        changed();
+      });
+      $("uid").addEventListener("change", () => {
+        const h = $("uid").value.replace(/[^0-9a-f]/gi, "");
+        if (h.length !== 16) {
+          $("uid").value = hex(card.subarray(0, 8), "");
+          return toast("uid");
+        }
+        card.set(
+          h.match(/../g).map((x) => parseInt(x, 16)),
+          0,
+        );
+        changed();
+      });
+      $("learnall").addEventListener("click", () => {
+        const d = gd(),
+          v = dv(d),
+          t = TREE[d[0x1b]];
+        d[0x34] |= bitMask(t[34]);
+        v.setUint16(0x3c, v.getUint16(0x3c, true) | bitMask(t[0x3c]), true);
+        v.setUint16(0x3e, v.getUint16(0x3e, true) | bitMask(t[0x3e]), true);
+        if (t[0x35] && !(d[0x35] & 6)) d[0x35] = 2;
+        renderCard();
+      });
+      $("forgetall").addEventListener("click", () => {
+        const d = gd();
+        d.fill(0, 0x34, 0x36);
+        d.fill(0, 0x3c, 0x40);
+        renderCard();
+      });
+      $("strip").addEventListener("click", () => {
+        const d = gd(),
+          v = dv(d),
+          t = TREE[d[0x1b]];
+        d[0x34] &= bitMask(t[34]);
+        v.setUint16(0x3c, v.getUint16(0x3c, true) & bitMask(t[0x3c]), true);
+        v.setUint16(
+          0x3e,
+          v.getUint16(0x3e, true) & bitMask(allowed(t, 0x3e)),
+          true,
+        );
+        d[0x35] &= bitMask(t[0x35] ?? []);
+        if ((d[0x35] & 6) === 6) d[0x35] = 2;
+        renderCard();
+      });
+
+      let previewUrl = null;
+      function renderPreview(png) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = png ? URL.createObjectURL(png) : null;
+        $("preview").hidden = !png;
+        if (png) $("art").src = previewUrl;
+      }
+      function loadCard(b, name, example, png) {
+        const r = toHiTouch(b);
+        if (!r)
+          return toast("notcard", { name });
+        card = r.bytes;
+        cardExample = !!example;
+        cardNote = r.how;
+        cardName =
+          r.how.length && !/\.bin$/i.test(name)
+            ? name.replace(/\.[^.]*$/, "") + ".bin"
+            : name;
+        renderPreview(png);
+        renderCard();
+      }
+      function openCardFiles(files) {
+        const bin = files.find((f) => !/\.png$/i.test(f.name)),
+          pngs = files.filter((f) => /\.card\.png$/i.test(f.name));
+        const pngFor = (name) =>
+          pngs.find(
+            (p) => p.name.toLowerCase() === (name + ".card.png").toLowerCase(),
+          ) ?? (pngs.length === 1 ? pngs[0] : null);
+        if (!bin) {
+          if (pngs.length && card && !cardExample) {
+            renderPreview(pngFor(cardName));
+            return changed();
+          }
+          return toast("pngonly");
+        }
+        bytesOf(bin).then((b) =>
+          loadCard(b, bin.name, false, pngFor(bin.name)),
+        );
+      }
+
+      const GAME = 0x180,
+        BACK = 0x718,
+        NBACK = 20,
+        REC = 0x138;
+      let sram = null,
+        sramName = "",
+        sramExample = false;
+      const game = () => sram.subarray(GAME, GAME + 0x598);
+
+      function exampleSram() {
+        const s = new Uint8Array(0x8000);
+        HDR_TXT.forEach((t, i) => putStr(s, i * 0x20, t, 0x20));
+        dv(s).setUint32(GAME, 0x2000, true);
+        s.set([0, 1, 3, 3, 2, 0, 0, 0, 0, 0, 0, 0x32, 1, 0x32], GAME + 4);
+        return s;
+      }
+      function unlockFighters() {
+        const v = dv(game());
+        v.setUint32(0x14, v.getUint32(0x14, true) | 0xf, true);
+        if (v.getUint32(0x18, true) < 60) v.setUint32(0x18, 60, true);
+      }
+      const wakeBalls = () => game().set([0, 0, 0, 30], 0x0e);
+
+      const refreshSram = bind($("sram"), () => sram);
+      function renderSram() {
+        $("sramfile").textContent = sramName;
+        $("sramnote").hidden = !sramExample;
+        $("sramsave").disabled = sramExample;
+        $("notsave").hidden =
+          HDR_TXT.every((t, i) => getStr(sram, i * 0x20, 0x20) === t) &&
+          dv(game()).getUint32(0, true) === 0x2000;
+        refreshSram();
+
+        const rows = [];
+        for (let i = 0; i < NBACK; i++) {
+          const r = sram.subarray(
+              BACK + NBACK * 4 + i * REC,
+              BACK + NBACK * 4 + (i + 1) * REC,
+            ),
+            age = dv(sram).getUint32(BACK + i * 4, true);
+          if (!age && r.every((x) => !x)) continue;
+          const g = r.subarray(0xb8);
+          const row = fill(clone("card-row"), {
+            fighter: enName(g[0x1b]),
+            name: sjisDecode(g.subarray(0x0a, 0x1b)),
+            level: dv(g).getInt8(0x1e),
+            left: dv(r).getInt32(0x88, true),
+            uid: hex(r.subarray(0x80, 0x88), ""),
+          });
+          row.querySelector("button").addEventListener("click", () => {
+            sram.fill(0, BACK + i * 4, BACK + i * 4 + 4);
+            r.fill(0);
+            renderSram();
+          });
+          rows.push(row);
+        }
+        $("cards").replaceChildren(...rows);
+        for (const el of $("remembered").querySelectorAll(
+          ".acts, .tbl, .tbl + .note",
+        ))
+          el.hidden = !rows.length;
+        $("nocards").hidden = !!rows.length;
+      }
+      function loadSram(b, name, example) {
+        if (b.length !== 0x8000)
+          return toast("notsram", { name });
+        sram = b;
+        sramName = name;
+        sramExample = !!example;
+        renderSram();
+      }
+      $("unlockboth").addEventListener(
+        "click",
+        () => (unlockFighters(), renderSram()),
+      );
+      $("wake").addEventListener("click", () => (wakeBalls(), renderSram()));
+      $("forgetcards").addEventListener("click", () => {
+        sram.fill(0, BACK, BACK + NBACK * 4 + NBACK * REC);
+        renderSram();
+      });
+
+      const openSram = ([f]) => bytesOf(f).then((b) => loadSram(b, f.name));
+      pickFiles($("cardopen"), $("cardin"), openCardFiles);
+      pickFiles($("sramopen"), $("sramin"), openSram);
+      dropFiles([$("cardbar"), $("srambar")], (fs) => {
+        const sramFile = fs.find((f) => f.size === 0x8000);
+        selectTab(sramFile ? "sram" : "card");
+        sramFile ? openSram([sramFile]) : openCardFiles(fs);
+      });
+      $("cardnew").addEventListener("click", () =>
+        loadCard(newBlank(), "card.bin"),
+      );
+      $("cardsave").addEventListener("click", () => {
+        if (!isBlank() && illegalBits().length)
+          toast("illegal");
+        finalizeCard();
+        changed();
+        offer(card.slice(), /\.bin$/i.test(cardName) ? cardName : "card.bin");
+      });
+      $("sramunlock").addEventListener("click", () => {
+        unlockFighters();
+        wakeBalls();
+        renderSram();
+        toast("unlocked");
+      });
+      $("sramsave").addEventListener("click", () =>
+        offer(sram.slice(), "sram.bin"),
+      );
+      const selectTab = (which) => ($("tab-" + which).checked = true);
+      if (location.hash === "#sram") selectTab("sram");
+      loadCard(exampleCard(), "example-goku.bin", true);
+      loadSram(exampleSram(), "Fresh arcade", true);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,817 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>THE iDOLM@STER SRAM Editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Michroma&family=Noto+Sans+JP:wght@400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="../shared/base.css" />
+    <script type="module" src="../shared/base.js" blocking="render"></script>
+    <style>
+      :root {
+        color-scheme: light;
+        --ground: #f1f3f7;
+        --paper: #fff;
+        --bg: var(--ground);
+        --ink: #505768;
+        --mute: #9ea0b4;
+        --rule: #d4d7e0;
+        --edge: #caced8;
+        --line: 1px solid var(--edge);
+        --pink: #ff74b9;
+        --pink-2: #ff84c0;
+        --peach: #ffcbbf;
+        --pink-dark: #e8579f;
+        --accent: var(--pink-dark);
+        --focus: var(--pink);
+        --ok: #11be93;
+        --warn: #ffc20c;
+        --bad: #ff5d6c;
+        --haruka: #e22b30;
+        --iori: #fd99e1;
+        --yayoi: #f39939;
+        --azusa: #9238be;
+        --chihaya: #2743d2;
+        --yukiho: #b9cbe0;
+        --ritsuko: #01a860;
+        --makoto: #515558;
+        --amimami: #ffe43f;
+        --field-bg: #fff;
+        --gap: 16px;
+        --f-wide: "Michroma", "Eurostile", "Arial Black", sans-serif;
+        --f:
+          "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+      }
+      * {
+        min-width: 0;
+      }
+      body {
+        overflow-x: clip;
+        min-height: 100vh;
+        background:
+          linear-gradient(rgb(160 167 182 / 0.16) 1px, transparent 1px) 0 0 /
+            56px 56px,
+          linear-gradient(90deg, rgb(160 167 182 / 0.16) 1px, transparent 1px) 0
+            0 / 56px 56px,
+          linear-gradient(180deg, #fff 0, var(--ground) 520px);
+        &::before,
+        &::after {
+          content: "";
+          position: fixed;
+          z-index: -1;
+          pointer-events: none;
+          opacity: 0.55;
+          @media (width <= 600px) {
+            opacity: 0.3;
+          }
+        }
+        &::before {
+          width: 260px;
+          height: 360px;
+          right: 6vw;
+          top: 34vh;
+          background: linear-gradient(200deg, #8dbaff, #c5ffe9 45%, #ff74b9);
+          clip-path: polygon(0 0, 100% 12%, 62% 100%);
+        }
+        &::after {
+          width: 200px;
+          height: 260px;
+          left: 4vw;
+          bottom: 6vh;
+          background: linear-gradient(160deg, #f5ff5d, #c5ffe9 50%, #ff84c0);
+          clip-path: polygon(30% 0, 100% 100%, 0 78%);
+        }
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 max(16px, 3vw) 72px;
+      }
+
+      header {
+        padding: 64px 0 40px;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font: 400 clamp(24px, 5.2vw, 58px) / 1.1 var(--f-wide);
+        -webkit-text-stroke: 0.04em currentColor;
+        color: var(--pink);
+        letter-spacing: 0.02em;
+        & span {
+          display: block;
+          margin-top: 14px;
+          font-size: 0.42em;
+          letter-spacing: 0.5em;
+          color: var(--ink);
+        }
+      }
+
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin: 12px 0 28px;
+        padding: 14px 16px;
+        background: var(--paper);
+        border: var(--line);
+        border-radius: 8px;
+        box-shadow: 0 2px 0 var(--rule);
+        & .file {
+          flex: 1 1 260px;
+          font-weight: 700;
+          overflow-wrap: anywhere;
+          margin-right: auto;
+          & em {
+            display: block;
+            font: 400 13px var(--f-wide);
+            color: var(--mute);
+            font-style: normal;
+            letter-spacing: 0.04em;
+          }
+        }
+      }
+      .btn {
+        background: linear-gradient(0deg, #dde1e5, #f1f4f7 40%, #fff);
+        box-shadow: 0 3px 0 #a0a7b6;
+        &:hover {
+          color: var(--pink-dark);
+        }
+        &:active {
+          translate: 0 2px;
+          box-shadow: 0 1px 0 #a0a7b6;
+        }
+        &.primary {
+          color: #fff;
+          background: linear-gradient(90deg, var(--pink-2), var(--pink));
+          border-color: var(--pink-dark);
+          box-shadow: 0 3px 0 var(--pink-dark);
+          &:hover {
+            background: var(--pink-dark);
+          }
+        }
+      }
+
+      .sections {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+        gap: 28px 24px;
+        align-items: start;
+      }
+      section.s {
+        --c: var(--pink);
+        &:nth-child(8n + 1) {
+          --c: var(--haruka);
+        }
+        &:nth-child(8n + 2) {
+          --c: var(--chihaya);
+        }
+        &:nth-child(8n + 3) {
+          --c: var(--yayoi);
+        }
+        &:nth-child(8n + 4) {
+          --c: var(--ritsuko);
+        }
+        &:nth-child(8n + 5) {
+          --c: var(--azusa);
+        }
+        &:nth-child(8n + 6) {
+          --c: var(--makoto);
+        }
+        &:nth-child(8n + 7) {
+          --c: var(--iori);
+        }
+        &:nth-child(8n + 8) {
+          --c: var(--yukiho);
+        }
+        filter: drop-shadow(0 2px 0 var(--rule));
+        &:first-child {
+          grid-column: 1 / -1;
+        }
+        & h2 {
+          margin: 0;
+          padding-bottom: 6px;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          font: 400 22px/1.2 var(--f-wide);
+          letter-spacing: 0.03em;
+          &::before {
+            content: "";
+            flex: none;
+            width: 14px;
+            aspect-ratio: 1;
+            background: var(--c);
+            rotate: 45deg;
+            box-shadow:
+              0 0 0 2px #fff,
+              0 0 0 3px var(--edge);
+          }
+        }
+        & > :not(h2) {
+          margin: 0;
+          padding: 20px 20px 0;
+          background: var(--paper);
+          &:last-child {
+            padding-bottom: 20px;
+            border-radius: 0 0 6px 6px;
+          }
+        }
+        & h2 + * {
+          border-top: 6px solid;
+          border-image: linear-gradient(90deg, var(--pink-2), var(--peach)) 1;
+        }
+      }
+      .f > span:first-child {
+        font-size: 14px;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+        & input {
+          width: 20px;
+          height: 20px;
+          margin: 0;
+        }
+      }
+      .hm {
+        display: flex;
+        gap: 8px;
+        & select {
+          flex: 1 1 0;
+          white-space: nowrap;
+        }
+        &:has(.hour option[value="0"]:checked) .min {
+          visibility: hidden;
+        }
+      }
+      #closing:has(#closemode option[value="0"]:checked) .days {
+        display: none;
+      }
+      .fields.times {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        & + & {
+          padding-top: 16px;
+        }
+      }
+      :is(input[type="text"], input[type="number"], select) {
+        font-weight: 500;
+        box-shadow: inset 0 2px 0 #f1f4f7;
+        &:hover,
+        &:focus {
+          border-color: var(--pink);
+        }
+        &:focus {
+          box-shadow: 0 0 0 3px rgb(255 116 185 / 0.25);
+        }
+      }
+      input.bad {
+        background: #fff0f2;
+      }
+      select {
+        appearance: none;
+        padding-right: 40px;
+        background: #fff
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23ff74b9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          right 12px center / 18px no-repeat;
+      }
+      @supports (appearance: base-select) {
+        select,
+        ::picker(select) {
+          appearance: base-select;
+        }
+        select {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding-right: 12px;
+          background: #fff;
+          transition:
+            border-color 0.15s,
+            box-shadow 0.15s;
+        }
+        select::picker-icon {
+          content: "";
+          margin-left: auto;
+          width: 18px;
+          height: 18px;
+          background: var(--pink);
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+            center / contain no-repeat;
+          transition: rotate 0.2s;
+        }
+        select:open {
+          border-color: var(--pink);
+          box-shadow: 0 0 0 3px rgba(255, 116, 185, 0.25);
+        }
+        select:open::picker-icon {
+          rotate: 180deg;
+        }
+        ::picker(select) {
+          margin-top: 6px;
+          padding: 6px;
+          border: 1px solid var(--edge);
+          border-radius: 10px;
+          background: rgba(255, 255, 255, 0.92);
+          backdrop-filter: blur(10px);
+          box-shadow:
+            0 12px 32px rgba(80, 87, 104, 0.18),
+            0 2px 0 var(--rule);
+          max-height: min(320px, 60vh);
+          overflow-y: auto;
+          opacity: 0;
+          translate: 0 -6px;
+          transition:
+            opacity 0.15s,
+            translate 0.15s,
+            overlay 0.15s allow-discrete,
+            display 0.15s allow-discrete;
+        }
+        ::picker(select):popover-open {
+          opacity: 1;
+          translate: 0 0;
+        }
+        @starting-style {
+          ::picker(select):popover-open {
+            opacity: 0;
+            translate: 0 -6px;
+          }
+        }
+        option {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          min-height: 40px;
+          padding: 6px 12px;
+          border-radius: 6px;
+          font: 500 15px var(--f);
+          color: var(--ink);
+          cursor: pointer;
+        }
+        option:hover,
+        option:focus-visible {
+          background: #fff0f7;
+          color: var(--pink-dark);
+          outline: none;
+        }
+        option:checked {
+          background: linear-gradient(90deg, var(--pink-2), var(--pink));
+          color: #fff;
+          font-weight: 700;
+        }
+        option::checkmark {
+          content: "";
+          order: 1;
+          margin-left: auto;
+          width: 16px;
+          height: 16px;
+          background: currentColor;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+            center / contain no-repeat;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        select,
+        select::picker-icon,
+        ::picker(select) {
+          transition: none !important;
+        }
+      }
+      .status {
+        display: grid;
+        gap: 8px;
+        font-weight: 500;
+      }
+      details summary {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        font-size: 14px;
+      }
+      .toast {
+        color: #fff;
+        background: var(--ink);
+        border: 0;
+        border-left: 6px solid var(--pink);
+      }
+      .foot {
+        border-top-color: var(--rule);
+        font: 400 13px var(--f-wide);
+        letter-spacing: 0.04em;
+        & a {
+          text-decoration: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>THE iDOLM@STER<span>SRAM EDITOR</span></h1>
+      </header>
+
+      <div class="bar" id="bar">
+        <span class="file"
+          ><span id="fname"></span
+          ><em id="finfo"
+            >CRC <span data-text="crc"></span> · build
+            <span data-text="build"></span></em
+        ></span>
+        <input type="file" id="in" accept=".bin" hidden />
+        <button class="btn" id="open">Open sram.bin</button>
+        <button class="btn" id="reset">Factory reset</button>
+        <button class="btn primary" id="save">Save sram.bin</button>
+      </div>
+
+      <div class="sections" id="sram">
+        <section class="s">
+          <h2>Status</h2>
+          <ul class="status" id="status">
+            <li class="st ok" data-when="title">Title is THE IDOLM@STER.</li>
+            <li class="st bad" data-when="notitle">
+              This isn't an IDOLM@STER save: the game would wipe it and start
+              fresh. Use Factory reset to make a new one.
+            </li>
+            <li class="st ok" data-when="crc">Checksum matches.</li>
+            <li class="st warn" data-when="nocrc">
+              Checksum doesn't match: the game would reset this file. Saving
+              here fixes it.
+            </li>
+          </ul>
+        </section>
+
+        <section class="s">
+          <h2>Sound</h2>
+          <div class="fields" data-size="2">
+            <label class="f" data-at="0x38"
+              ><span>Volume (game)</span><input type="number" max="15"
+            /></label>
+            <label class="f" data-at="0x3a"
+              ><span>Volume (attract)</span><input type="number" max="15"
+            /></label>
+            <label class="f" data-at="0x46"
+              ><span>Headphone volume</span><input type="number" max="15"
+            /></label>
+            <label class="f" data-at="0x3c"
+              ><span>Output level BGM</span
+              ><select data-options="pct10"></select
+            ></label>
+            <label class="f" data-at="0x3e"
+              ><span>Output level SE</span
+              ><select data-options="pct10"></select
+            ></label>
+            <label class="f" data-at="0x40"
+              ><span>Output level voice</span
+              ><select data-options="pct10"></select
+            ></label>
+            <label class="f" data-at="0x42"
+              ><span>Balance left</span
+              ><select data-options="pct20"></select
+            ></label>
+            <label class="f" data-at="0x44"
+              ><span>Balance right</span
+              ><select data-options="pct20"></select
+            ></label>
+          </div>
+        </section>
+
+        <section class="s">
+          <h2>Coin options</h2>
+          <div class="fields" data-size="4">
+            <label class="check" data-at="0x64"
+              ><input type="checkbox" data-bits="0" /> Free play</label
+            >
+            <label class="check" data-at="0x5c"
+              ><input type="checkbox" data-bits="0" /> Extra coin bonus</label
+            >
+            <label class="f" data-at="0x48"
+              ><span>Game cost <small>coins</small></span
+              ><input type="number" min="1" max="9"
+            /></label>
+            <label class="f" data-at="0x50"
+              ><span>Card cost <small>coins</small></span
+              ><input type="number" min="2" max="9"
+            /></label>
+            <label class="f" data-at="0x54"
+              ><span>1st play cost <small>coins</small></span
+              ><input type="number" min="5" max="9"
+            /></label>
+            <label class="f" data-at="0x60"
+              ><span>Extra coin after <small>coins</small></span
+              ><input type="number" min="5" max="9"
+            /></label>
+          </div>
+          <details>
+            <summary>Values not on the test menu</summary>
+            <div class="fields" data-size="4">
+              <label class="f" data-at="0x4c"
+                ><span>Coins per credit</span><input type="number" max="99"
+              /></label>
+              <label class="f" data-at="0x58"
+                ><span>Coin setting 0x58</span><input type="number" max="99"
+              /></label>
+              <label class="f" data-at="0x68"
+                ><span>Coin mech 1 value</span><input type="number" max="99"
+              /></label>
+              <label class="f" data-at="0x6c"
+                ><span>Coin mech 2 value</span><input type="number" max="99"
+              /></label>
+            </div>
+            <p class="note">
+              The coin reset sets the mech values to 1 and 5 (likely the 100-
+              and 500-yen slots). The meaning of 0x58 is still open.
+            </p>
+          </details>
+        </section>
+
+        <section class="s" id="closing">
+          <h2>Closing time</h2>
+          <div class="fields times" id="daily">
+            <label class="f" data-at="0x70">
+              <span>Close setting</span>
+              <select id="closemode">
+                <option value="0">Daily</option>
+                <option value="1">Per weekday</option>
+                <option data-other></option>
+              </select>
+            </label>
+            <div class="f clock" data-at="0x71"><span>Every day</span></div>
+          </div>
+          <div class="fields times days" id="days">
+            <div class="f clock" data-at="0x73"><span>Sun</span></div>
+            <div class="f clock" data-at="0x75"><span>Mon</span></div>
+            <div class="f clock" data-at="0x77"><span>Tue</span></div>
+            <div class="f clock" data-at="0x79"><span>Wed</span></div>
+            <div class="f clock" data-at="0x7b"><span>Thu</span></div>
+            <div class="f clock" data-at="0x7d"><span>Fri</span></div>
+            <div class="f clock" data-at="0x7f"><span>Sat</span></div>
+          </div>
+          <p class="note">
+            All hours means the arcade never closes. Otherwise the menu goes
+            from 19:00 to 28:00: hours past 24 are after midnight, so 26:00 is 2
+            a.m. and counts toward the day before.
+          </p>
+        </section>
+
+        <section class="s">
+          <h2>Game options</h2>
+          <div class="fields" data-size="1">
+            <label class="f" data-at="0xc4">
+              <span>Operation mode</span>
+              <select>
+                <option value="0">Online</option>
+                <option value="1">Offline</option>
+                <option data-other></option>
+              </select>
+            </label>
+            <label class="f" data-at="0xc0">
+              <span>Language</span>
+              <select>
+                <option value="0">JPN</option>
+                <option value="1">USA</option>
+                <option value="2">EUR</option>
+                <option data-other></option>
+              </select>
+              <small>Leftover: nothing in the game reads it.</small>
+            </label>
+            <label class="check" data-at="0xc2"
+              ><input type="checkbox" data-bits="0" /> Trial mode</label
+            >
+          </div>
+        </section>
+      </div>
+
+      <footer class="foot">
+        <a href="../">← All editors</a>
+        <a href="https://github.com/Keropon/2x6-editor/tree/main/akemasu-editor"
+          >Source on GitHub</a
+        >
+      </footer>
+    </div>
+    <output class="toast" hidden></output>
+    <template id="msg-notsram">
+      <p>
+        <span data-text="name"></span> isn't an arcade save: sram.bin is exactly
+        32 KB.
+      </p>
+    </template>
+    <template id="msg-factory">
+      <p>Factory settings loaded. Save to keep them.</p>
+    </template>
+    <a id="download" hidden></a>
+
+    <template id="pct10">
+      <option value="0">0%</option>
+      <option value="10">10%</option>
+      <option value="20">20%</option>
+      <option value="30">30%</option>
+      <option value="40">40%</option>
+      <option value="50">50%</option>
+      <option value="60">60%</option>
+      <option value="70">70%</option>
+      <option value="80">80%</option>
+      <option value="90">90%</option>
+      <option value="100">100%</option>
+      <option data-other></option>
+    </template>
+    <template id="pct20">
+      <option value="0">0%</option>
+      <option value="20">20%</option>
+      <option value="40">40%</option>
+      <option value="60">60%</option>
+      <option value="80">80%</option>
+      <option value="100">100%</option>
+      <option data-other></option>
+    </template>
+    <template id="clock">
+      <div class="hm">
+        <select class="hour" data-bits="0:8">
+          <option value="0">All hours</option>
+          <option value="25">19</option>
+          <option value="32">20</option>
+          <option value="33">21</option>
+          <option value="34">22</option>
+          <option value="35">23</option>
+          <option value="36">24</option>
+          <option value="37">25</option>
+          <option value="38">26</option>
+          <option value="39">27</option>
+          <option value="40">28</option>
+          <option data-other></option>
+        </select>
+        <select class="min" aria-label="Minutes">
+          <option value="0">:00</option>
+          <option value="1">:01</option>
+          <option value="2">:02</option>
+          <option value="3">:03</option>
+          <option value="4">:04</option>
+          <option value="5">:05</option>
+          <option value="6">:06</option>
+          <option value="7">:07</option>
+          <option value="8">:08</option>
+          <option value="9">:09</option>
+          <option value="16">:10</option>
+          <option value="17">:11</option>
+          <option value="18">:12</option>
+          <option value="19">:13</option>
+          <option value="20">:14</option>
+          <option value="21">:15</option>
+          <option value="22">:16</option>
+          <option value="23">:17</option>
+          <option value="24">:18</option>
+          <option value="25">:19</option>
+          <option value="32">:20</option>
+          <option value="33">:21</option>
+          <option value="34">:22</option>
+          <option value="35">:23</option>
+          <option value="36">:24</option>
+          <option value="37">:25</option>
+          <option value="38">:26</option>
+          <option value="39">:27</option>
+          <option value="40">:28</option>
+          <option value="41">:29</option>
+          <option value="48">:30</option>
+          <option value="49">:31</option>
+          <option value="50">:32</option>
+          <option value="51">:33</option>
+          <option value="52">:34</option>
+          <option value="53">:35</option>
+          <option value="54">:36</option>
+          <option value="55">:37</option>
+          <option value="56">:38</option>
+          <option value="57">:39</option>
+          <option value="64">:40</option>
+          <option value="65">:41</option>
+          <option value="66">:42</option>
+          <option value="67">:43</option>
+          <option value="68">:44</option>
+          <option value="69">:45</option>
+          <option value="70">:46</option>
+          <option value="71">:47</option>
+          <option value="72">:48</option>
+          <option value="73">:49</option>
+          <option value="80">:50</option>
+          <option value="81">:51</option>
+          <option value="82">:52</option>
+          <option value="83">:53</option>
+          <option value="84">:54</option>
+          <option value="85">:55</option>
+          <option value="86">:56</option>
+          <option value="87">:57</option>
+          <option value="88">:58</option>
+          <option value="89">:59</option>
+          <option data-other></option>
+        </select>
+      </div>
+    </template>
+
+    <script type="module">
+      import {
+        $,
+        dv,
+        toast,
+        crc32,
+        clone,
+        fill,
+        show,
+        hx,
+        bind,
+        offer,
+        pickFiles,
+        dropFiles,
+        bytesOf,
+      } from "../shared/base.js";
+
+      const SIZE = 0x8000,
+        BLOCK = 0x354,
+        TITLE = "THE IDOLM@STER";
+      const DEFAULTS =
+        "4600000000000000ff000000ff000000ff000000060006006400640064005000500006000200000001000000020000000600000004000000010000000500000000000000010000000500000000240024002400240024002400240024000002010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000";
+      const unhex = (s) =>
+        new Uint8Array(s.match(/../g).map((x) => parseInt(x, 16)));
+      const crc = (b) => crc32(b, 0, BLOCK, (i) => i < 4);
+      const getStr = (b, o, n) =>
+        String.fromCharCode(...b.subarray(o, o + n)).replace(/\0[^]*/, "");
+      const putStr = (b, o, s) =>
+        b.set(
+          Array.from(s, (c) => c.charCodeAt(0)),
+          o,
+        );
+
+      function factory() {
+        const s = new Uint8Array(SIZE);
+        putStr(s, 4, TITLE);
+        putStr(s, 0x14, "20060609");
+        s[0x1c] = 5;
+        putStr(s, 0x1d, "150229");
+        s.set(unhex(DEFAULTS), 0x24);
+        dv(s).setUint32(0, crc(s), true);
+        return s;
+      }
+
+      for (const s of document.querySelectorAll("select[data-options]"))
+        s.append($(s.dataset.options).content.cloneNode(true));
+      for (const c of document.querySelectorAll(".clock")) {
+        const hm = clone("clock");
+        hm.querySelector(".min").dataset.at = +c.dataset.at + 1;
+        c.append(hm);
+      }
+
+      let sram = null,
+        sramName = "";
+
+      function changed(c) {
+        if (c?.matches(".hour") && c.value === "0") {
+          const m = c.nextElementSibling;
+          sram[+m.dataset.at] = 0;
+          m.load();
+        }
+        $("fname").textContent = sramName;
+        fill($("finfo"), {
+          crc: hx(dv(sram).getUint32(0, true), 8),
+          build: getStr(sram, 0x14, 8) + " " + getStr(sram, 0x1d, 7),
+        });
+        show(
+          $("status"),
+          getStr(sram, 4, 16) === TITLE ? "title" : "notitle",
+          dv(sram).getUint32(0, true) === crc(sram) ? "crc" : "nocrc",
+        );
+      }
+      const refresh = bind($("sram"), () => sram, changed);
+
+      function load(b, name) {
+        if (b.length !== SIZE) return toast("notsram", { name });
+        sram = b;
+        sramName = name;
+        refresh();
+        changed();
+      }
+
+      const open = ([f]) => bytesOf(f).then((b) => load(b, f.name));
+      pickFiles($("open"), $("in"), open);
+      dropFiles([$("bar")], open);
+      $("reset").addEventListener("click", () => {
+        load(factory(), sramName || "sram.bin");
+        toast("factory");
+      });
+      $("save").addEventListener("click", () => {
+        dv(sram).setUint32(0, crc(sram), true);
+        changed();
+        offer(sram, "sram.bin");
+      });
+
+      load(factory(), "Factory settings (new file)");
+    </script>
+  </body>
+</html>
