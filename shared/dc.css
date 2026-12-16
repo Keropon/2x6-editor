@@ -1,0 +1,255 @@
+@import url("https://fonts.googleapis.com/css2?family=Kaushan+Script&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho+B1:wght@700;800&display=swap");
+
+@layer dc {
+  :root {
+    color-scheme: light;
+    --bg: #fff;
+    --ink: #333;
+    --mute: #696969;
+    --rule: #ccb27f;
+    --gold: #996600;
+    --gold-hi: #f2dc94;
+    --cream: #ffffe6;
+    --link: #0033cc;
+    --accent: var(--gold);
+    --accent-ink: #fff;
+    --focus: var(--gold);
+    --field-bg: #fff;
+    --h: 38px;
+    --radius: 4px;
+    --gap: 12px 16px;
+    --f: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+    --f-mincho: "Shippori Mincho B1", "Yu Mincho", serif;
+    --capsule:
+      linear-gradient(#fff) padding-box,
+      linear-gradient(90deg, var(--gold), #e6c873 30%, var(--gold) 55%, var(--gold-hi) 85%, var(--gold)) border-box;
+  }
+
+  body {
+    font-size: 14px;
+    background: linear-gradient(#fffff2, #fff 320px);
+  }
+
+  .page {
+    max-width: 1000px;
+    margin-inline: auto;
+    padding: 20px max(16px, 3vw) 40px;
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-areas: "top top" "side main";
+    gap: 24px 32px;
+    @media (width < 800px) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "top" "side" "main";
+    }
+  }
+
+  .top {
+    grid-area: top;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "mark meta" "rule rule" "slogan actions";
+    align-items: center;
+    gap: 10px 24px;
+    &::before {
+      content: "";
+      grid-area: rule;
+      border-top: 1px solid var(--ink);
+    }
+    @media (width < 640px) {
+      grid-template-columns: 1fr;
+      grid-template-areas: "mark" "meta" "rule" "slogan" "actions";
+    }
+  }
+  .mark {
+    grid-area: mark;
+    margin: 0;
+    & h1 {
+      margin: 0;
+      width: auto;
+      font: 400 clamp(34px, 5.5vw, 50px) / 1.05 "Kaushan Script", cursive;
+      background: linear-gradient(#ffe680, #ff9d1e 42%, #e0361b 72%, #8c1010);
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(1px 0 #4a0d12) drop-shadow(-1px 0 #4a0d12) drop-shadow(0 1px #4a0d12)
+        drop-shadow(0 -1px #4a0d12) drop-shadow(0 0 3px rgb(214 168 72 / 0.9));
+      line-height: revert;
+    }
+    & p {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 2px 0 0 1.2em;
+      font: italic 700 12px var(--f-mincho);
+      letter-spacing: 0.25em;
+      color: #84313a;
+    }
+  }
+  .actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .btn {
+    min-height: 36px;
+    padding-inline: 18px;
+    font: 700 13px var(--f);
+    color: var(--gold);
+    background: var(--capsule);
+    border: 3px solid transparent;
+    border-left-width: 6px;
+    border-radius: 999px;
+    &:hover:not(:disabled) {
+      background:
+        linear-gradient(var(--cream)) padding-box,
+        linear-gradient(90deg, var(--gold), #e6c873 30%, var(--gold) 55%, var(--gold-hi) 85%, var(--gold)) border-box;
+    }
+    &.primary {
+      color: #fff;
+      background:
+        linear-gradient(#d8a83a, var(--gold)) padding-box,
+        linear-gradient(90deg, #6b4500, var(--gold-hi) 50%, #6b4500) border-box;
+      text-shadow: 0 1px 0 #6b4500;
+    }
+  }
+  h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0;
+    padding: 3px 22px 4px 14px;
+    background: var(--capsule);
+    border: 3px solid transparent;
+    border-left-width: 7px;
+    border-radius: 999px;
+    font: 800 17px / 1.4 var(--f-mincho);
+    font-style: oblique 12deg;
+    color: var(--gold);
+    & small {
+      margin-left: auto;
+      font: 400 11px var(--f);
+      color: var(--mute);
+    }
+  }
+
+  .side {
+    grid-area: side;
+    display: grid;
+    gap: 14px;
+    align-self: start;
+    font-size: 12px;
+    color: var(--mute);
+    @media (width >= 800px) {
+      position: sticky;
+      top: 16px;
+    }
+  }
+  .file b {
+    display: block;
+    color: var(--ink);
+    word-break: break-all;
+  }
+  .preview {
+    & p {
+      margin: 0;
+    }
+    & img {
+      border: 6px solid #b49a81;
+      outline: 2px solid #3d1a04;
+      border-radius: 10px;
+    }
+  }
+  .status {
+    display: grid;
+    gap: 6px;
+  }
+
+  main {
+    grid-area: main;
+  }
+  main,
+  main > form {
+    display: grid;
+    align-content: start;
+    gap: 28px;
+    &[inert] {
+      opacity: 0.4;
+      filter: grayscale(1);
+    }
+  }
+  main[data-kind="tamer"] [data-kind="dragon"],
+  main[data-kind="dragon"] [data-kind="tamer"] {
+    display: none;
+  }
+  section {
+    display: grid;
+    gap: 12px;
+  }
+  .f > span:first-child {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    color: var(--gold);
+  }
+  :is(input[type="text"], input[type="number"], select) {
+    border-color: var(--rule);
+    &:is(input):read-only {
+      color: var(--mute);
+      background: #f6f3ea;
+    }
+    &:user-invalid {
+      border-color: var(--bad);
+    }
+  }
+  input.name {
+    height: 44px;
+    font-size: 20px;
+    letter-spacing: 0.12em;
+  }
+  .checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chk {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 12px 4px 8px;
+    font-size: 13px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    cursor: pointer;
+    user-select: none;
+    &:has(:checked) {
+      color: var(--gold);
+      background: var(--cream);
+      border-color: var(--gold);
+    }
+    & input {
+      margin: 0;
+    }
+  }
+  details summary {
+    font-size: 13px;
+    color: var(--gold);
+  }
+
+  .toast {
+    background: var(--cream);
+    border: 2px solid var(--gold);
+    border-radius: 999px;
+  }
+  .foot {
+    width: calc(min(100%, 1000px) - 2 * max(16px, 3vw));
+    margin: 0 auto 32px;
+    font-size: 12px;
+    color: var(--mute);
+    border-color: var(--ink);
+    & a {
+      color: var(--link);
+      text-decoration: underline;
+    }
+  }
+}

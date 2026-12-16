@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Dragon Chronicle Editor</title>
+    <link rel="stylesheet" href="../shared/base.css" />
+    <link rel="stylesheet" href="../shared/dc.css" />
+    <script type="module" src="../shared/base.js" blocking="render"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="top">
+        <hgroup class="mark">
+          <h1>Dragon Chronicle</h1>
+        </hgroup>
+        <div class="actions" id="bar">
+          <input type="file" id="in" accept=".ps2" hidden />
+          <button class="btn" id="open">Open dongle</button>
+          <button class="btn primary" id="save" disabled>Save dongle</button>
+        </div>
+      </header>
+
+      <aside class="side">
+        <div class="file"><b id="fname"></b></div>
+        <div class="preview" id="preview">
+          <p data-when="empty">
+            Open or drop a Legendary Master Ark security dongle (the .ps2 file) to edit its settings.
+          </p>
+          <p data-when="dongle" hidden>
+            These are the settings from the dongle's CONFIG file. Saving rewrites that file
+            and the memory card's ECC; nothing else on the dongle changes.
+          </p>
+        </div>
+      </aside>
+
+      <main id="dongle" inert>
+        <form id="config">
+          <section>
+            <h2>Network <small>通信</small></h2>
+            <div class="checks">
+              <label class="chk"><input type="checkbox" name="STATION_ONLY" /> Station only (no tower)</label>
+            </div>
+            <p class="note">Lets the station play without the tower (LINK ERROR otherwise).</p>
+          </section>
+          <section>
+            <h2>Sound and play <small>設定</small></h2>
+            <div class="fields">
+              <label class="f"><span>SE_VOLUME</span><input type="text" name="SE_VOLUME" inputmode="decimal" pattern="\d+(\.\d+)?" /><small>Sound effects, 0-1</small></label>
+              <label class="f"><span>MUSIC_VOLUME</span><input type="text" name="MUSIC_VOLUME" inputmode="decimal" pattern="\d+(\.\d+)?" /><small>Music, 0-1</small></label>
+              <label class="f"><span>TITLE_WAIT_SEC</span><input type="text" name="TITLE_WAIT_SEC" inputmode="numeric" pattern="\d+" /><small>Seconds on the title screen</small></label>
+              <label class="f"><span>FORCE_CREDIT</span><input type="text" name="FORCE_CREDIT" inputmode="numeric" pattern="\d+" /><small>Credits per play</small></label>
+              <label class="f"><span>FORCE_CARD_CLEANING</span><input type="text" name="FORCE_CARD_CLEANING" inputmode="numeric" pattern="\d+" /><small>Reader cleaning reminder (cards)</small></label>
+              <label class="f"><span>CARD_GRAPHIC</span><input type="text" name="CARD_GRAPHIC" inputmode="numeric" pattern="\d+" /></label>
+              <label class="f"><span>CARD_DISC_ID</span><input type="text" name="CARD_DISC_ID" inputmode="numeric" pattern="\d+" /></label>
+            </div>
+          </section>
+          <section>
+            <h2>Dongle <small>固定</small></h2>
+            <div class="fields">
+              <label class="f"><span>CATEGORY</span><input type="text" name="CATEGORY" readonly /></label>
+              <label class="f"><span>DATE</span><input type="text" name="DATE" readonly /></label>
+              <label class="f"><span>ROM1_VER</span><input type="text" name="ROM1_VER" readonly /></label>
+              <label class="f"><span>SN_DECODE_KEY</span><input type="text" name="SN_DECODE_KEY" readonly /></label>
+            </div>
+            <p class="note">These tie the dongle to its program: leave them as-is.</p>
+          </section>
+        </form>
+      </main>
+    </div>
+    <footer class="foot">
+      <a href="../">← All editors</a>
+      <a href="https://github.com/Keropon/2x6-editor/tree/main/dragon-chronicle-editor">Source on GitHub</a>
+    </footer>
+    <output class="toast" hidden></output>
+    <template id="msg-nodongle"><p><span data-text="name"></span> isn't a dongle with a text CONFIG file.</p></template>
+    <template id="msg-toolong"><p>The settings no longer fit the dongle's CONFIG file (<span data-text="room"></span> bytes).</p></template>
+    <a id="download" hidden></a>
+
+    <script type="module">
+      import { $, toast, show, offer, pickFiles, dropFiles, bytesOf } from "../shared/base.js";
+      import { openCard } from "../shared/ps2mc.js";
+
+      const form = $("config");
+      const LINE = /^\[(\w+)\] (.*)$/;
+      let dongle;
+
+      function open(bytes, name) {
+        const cfg = openCard(bytes)?.file("CONFIG");
+        const text = cfg && new TextDecoder("latin1").decode(cfg.read());
+        if (!LINE.test(text?.split("\r\n")[0] ?? "")) return toast("nodongle", { name });
+        dongle = { bytes, cfg, name, lines: text.split("\r\n") };
+        const values = new Map(dongle.lines.map((l) => l.match(LINE)?.slice(1)).filter(Boolean));
+        for (const el of form.elements) {
+          el.closest("label").hidden = !values.has(el.name);
+          if (el.type === "checkbox") el.checked = values.get(el.name) === "1";
+          else el.value = values.get(el.name) ?? "";
+        }
+        $("fname").textContent = name;
+        show($("preview"), "dongle");
+        $("dongle").inert = false;
+        $("save").disabled = false;
+      }
+
+      const valueOf = (el) => (el.type === "checkbox" ? +el.checked : el.value);
+      const configText = () =>
+        dongle.lines
+          .map((line) => {
+            const [, key] = line.match(LINE) ?? [];
+            const el = key && form.elements.namedItem(key);
+            return el ? `[${key}] ${valueOf(el)}` : line;
+          })
+          .join("\r\n");
+
+      const openFiles = ([f]) => bytesOf(f).then((b) => open(b, f.name));
+      pickFiles($("open"), $("in"), openFiles);
+      dropFiles([$("bar")], openFiles);
+      $("save").addEventListener("click", () => {
+        if (!form.reportValidity()) return;
+        if (!dongle.cfg.write(new TextEncoder().encode(configText()))) return toast("toolong", { room: dongle.cfg.room });
+        offer(dongle.bytes, dongle.name);
+      });
+    </script>
+  </body>
+</html>

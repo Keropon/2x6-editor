@@ -50,7 +50,6 @@ export function offer(bytes, name, type = "application/octet-stream") {
   a.href = URL.createObjectURL(new Blob([bytes], { type }));
   a.download = name;
   a.click();
-  toast("Saved " + name);
 }
 export function pickFiles(button, input, onFiles) {
   button.addEventListener("click", () => input.click());
